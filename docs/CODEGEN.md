@@ -81,7 +81,7 @@ A field of this type (`occurs`, arrays and nesting inside other `types` all work
 field; `Encoder::write_bytes`/`Decoder::read_bytes` (docs/RUNTIME.md) copy bytes onto/from the wire unchanged,
 leaving the type's own encoding entirely up to these two functions. `Fixed16` must be default-constructible.
 
-## C99 code (`--language c`)
+## C99 code
 `wireforge generate <project> -o <dir> --language c` writes `<project>/model.h` and `<project>/model.c` instead of the
 C++ headers; `wireforge test ... --language c` also writes, builds and runs a GoogleTest project that calls the C
 functions (the tests are C++, the code under test is C99), and the `coverage` target requires 100 % of the lines,

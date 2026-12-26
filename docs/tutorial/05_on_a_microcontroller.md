@@ -102,7 +102,7 @@ reads and writes the rings. It needs about 21 KB of flash and 16 KB of RAM.
   6 KB of the C library; real firmware reads its sensors instead. The link buffers follow `max_frame_size` of the
   interface.
 
-**More:** [C runtime](../RUNTIME.md#c-runtime), [generated C code](../CODEGEN.md#c99-code---language-c),
+**More:** [C runtime](../RUNTIME.md#c-runtime), [generated C code](../CODEGEN.md#c99-code),
 [runtime environments](../RUNTIME.md#environments).
 
 **If something goes wrong:** `arm-none-eabi-gcc` not found: install the toolchain or put it on the `PATH`.
