@@ -269,7 +269,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../" class="md-nav__link">
+      <a href=".." class="md-nav__link">
         
   
   
@@ -949,15 +949,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#c99-code-language-c" class="md-nav__link">
+  <a href="#c99-code" class="md-nav__link">
     <span class="md-ellipsis">
       
-        C99 code (--language c)
+        C99 code
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="C99 code (--language c)">
+    <nav class="md-nav" aria-label="C99 code">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1661,15 +1661,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#c99-code-language-c" class="md-nav__link">
+  <a href="#c99-code" class="md-nav__link">
     <span class="md-ellipsis">
       
-        C99 code (--language c)
+        C99 code
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="C99 code (--language c)">
+    <nav class="md-nav" aria-label="C99 code">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1896,7 +1896,7 @@ found by ADL exactly like a generated struct's:
 A field of this type (<code>occurs</code>, arrays and nesting inside other <code>types</code> all work) is used exactly like a struct
 field; <code>Encoder::write_bytes</code>/<code>Decoder::read_bytes</code> (docs/RUNTIME.md) copy bytes onto/from the wire unchanged,
 leaving the type's own encoding entirely up to these two functions. <code>Fixed16</code> must be default-constructible.</p>
-<h2 id="c99-code-language-c">C99 code (<code>--language c</code>)</h2>
+<h2 id="c99-code">C99 code</h2>
 <p><code>wireforge generate &lt;project&gt; -o &lt;dir&gt; --language c</code> writes <code>&lt;project&gt;/model.h</code> and <code>&lt;project&gt;/model.c</code> instead of the
 C++ headers; <code>wireforge test ... --language c</code> also writes, builds and runs a GoogleTest project that calls the C
 functions (the tests are C++, the code under test is C99), and the <code>coverage</code> target requires 100 % of the lines,
