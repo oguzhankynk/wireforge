@@ -1,3 +1,7 @@
+---
+description: "Use Jama with WireForge: take high-level requirements in as ReqIF or CSV, then import the generated low-level requirements with links to their parents."
+---
+
 # Jama
 
 Verified against: not yet (pilot pending). This page follows the file formats and the usual import features of the tool;

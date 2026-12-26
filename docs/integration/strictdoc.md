@@ -1,3 +1,7 @@
+---
+description: "View WireForge low-level requirements in StrictDoc by converting requirements.csv, with ids as UIDs and parents as parent links."
+---
+
 # StrictDoc
 
 Verified against: not yet (pilot pending).

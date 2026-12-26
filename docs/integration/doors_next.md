@@ -1,3 +1,7 @@
+---
+description: "Import high-level requirements from DOORS Next into WireForge as ReqIF or CSV, and bring the generated low-level requirements back as ReqIF with trace links."
+---
+
 # DOORS Next
 
 Verified against: not yet (pilot pending). This page follows the file formats and the usual import features of the tool;

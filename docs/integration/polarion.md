@@ -1,3 +1,7 @@
+---
+description: "Connect Polarion to WireForge: high-level requirements in from ReqIF or CSV, low-level requirements out, each one linked to the requirement it refines."
+---
+
 # Polarion
 
 Verified against: not yet (pilot pending). This page follows the file formats and the usual import features of the tool;

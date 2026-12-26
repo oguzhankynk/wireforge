@@ -1,3 +1,7 @@
+---
+description: "Exchange requirements between codebeamer and WireForge: import high-level requirements from ReqIF or CSV and send low-level requirements back with trace links."
+---
+
 # codebeamer
 
 Verified against: not yet (pilot pending). This page follows the file formats and the usual import features of the tool;
