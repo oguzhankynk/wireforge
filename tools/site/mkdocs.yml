@@ -1,0 +1,70 @@
+# Local preview of the documentation site (tutorial + reference), from docs/.
+#   mkdocs serve -f tools/site/mkdocs.yml      or      mkdocs build -f tools/site/mkdocs.yml
+site_name: WireForge
+site_url: https://oguzhankynk.github.io/wireforge/
+site_description: Match your wire format byte for byte. Define the interface, generate heap-free C99 and C++17 code with its tests.
+repo_url: https://github.com/oguzhankynk/wireforge
+docs_dir: ../../docs
+site_dir: ../../build/site
+theme:
+  name: material
+  custom_dir: theme
+  features: [navigation.sections, navigation.top, content.code.copy, search.highlight]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: { icon: material/weather-night, name: Dark theme }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: { icon: material/weather-sunny, name: Light theme }
+markdown_extensions: [admonition, tables, toc, pymdownx.superfences, pymdownx.highlight]
+exclude_docs: |
+  api/
+nav:
+  - Home: GUIDE.md
+  - Tutorial:
+      - Overview: tutorial/README.md
+      - 1. Install and the first project: tutorial/01_install_first_project.md
+      - 2. The web UI: tutorial/02_web_ui.md
+      - 3. Your own protocol: tutorial/03_your_own_protocol.md
+      - 4. Use the code: tutorial/04_use_the_code.md
+      - 5. On a microcontroller: tutorial/05_on_a_microcontroller.md
+      - 6. Tests: tutorial/06_tests.md
+      - 7. Versions and CI: tutorial/07_versions_and_ci.md
+      - 8. Wireshark: tutorial/08_wireshark.md
+      - 9. AI agents (MCP): tutorial/09_ai_agents_mcp.md
+      - 10. Team server: tutorial/10_team_server.md
+      - 11. Documents and evidence: tutorial/11_documents_and_evidence.md
+      - 12. A system of units: tutorial/12_a_system_of_units.md
+  - How it compares: COMPARISON.md
+  - Reference:
+      - Definition format: SCHEMA_SPEC.md
+      - Command line: CLI.md
+      - Generated code: CODEGEN.md
+      - Runtime: RUNTIME.md
+      - Layout analysis: LAYOUT.md
+      - Importers: IMPORT.md
+      - Web UI: UI.md
+      - Server: SERVER.md
+      - MCP: MCP.md
+      - Wireshark: WIRESHARK.md
+  - Assurance:
+      - Lifecycle documents: LIFECYCLE.md
+      - DO-178C: DO178C.md
+      - Safety: SAFETY.md
+      - Coding rules: CODING_RULES.md
+      - Integrations: integration/README.md
+  - Design:
+      - Architecture: ARCHITECTURE.md
+      - Decisions: DECISIONS.md
+hooks:
+  - mkdocs_hooks.py
+  - site_hooks.py
+validation:
+  links:
+    anchors: warn
+extra:
+  home_page: GUIDE.md
+  home_title: "WireForge: heap-free C99 and C++17 code and tests from your binary protocol (MAVLink 2, Modbus, CAN/J1939)"
