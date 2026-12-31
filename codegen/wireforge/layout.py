@@ -49,6 +49,10 @@ class FieldLayout:
     the first element (`path` contains `[]`). Bit-field members carry `bit_high`/`bit_low`, the
     bit positions inside the group container (bit 0 is the least significant bit), and
     `group_size`, the container size in bytes; their offset is the container's offset.
+
+    `range` and `default` are raw values. `scale` and `scale_offset` are the `scale` and `offset`
+    of the model, None when not given: the physical value, in `units`, is
+    raw * scale + scale_offset. (`offset_min` and `offset_max` are positions in the message.)
     """
 
     path: str
@@ -67,6 +71,8 @@ class FieldLayout:
     condition: str = ""
     units: str = ""
     description: str = ""
+    scale: float | None = None
+    scale_offset: float | None = None
 
 
 @dataclass(frozen=True)
@@ -296,6 +302,8 @@ class _Analyzer:
             condition=item.condition or "",
             units=item.units or "",
             description=_one_line(item.description),
+            scale=item.scale,
+            scale_offset=item.offset,
         )
 
     def walk(self, fields: tuple[Field, ...], prefix: str, cursor: _Cursor, *, rows: bool) -> None:
@@ -490,6 +498,8 @@ CSV_COLUMNS = (
     "condition",
     "units",
     "description",
+    "scale",
+    "scale_offset",
 )
 
 
@@ -543,12 +553,22 @@ def _bits(row: FieldLayout) -> str:
     return f"{row.bit_high}..{row.bit_low}"
 
 
+def _scaling(row: FieldLayout) -> str:
+    """Return how the physical value follows from the raw one; empty when they are the same."""
+    if row.scale is None and row.scale_offset is None:
+        return ""
+    text = "raw" if row.scale is None else f"raw * {row.scale}"
+    if row.scale_offset is None:
+        return text
+    return f"{text} {'-' if row.scale_offset < 0 else '+'} {abs(row.scale_offset)}"
+
+
 FIELD_HEADER = (
     (
-        "| Field | Type | Offset | Size | Bits | Occurs | Range | Default | Role | If | Units "
-        "| Description |"
+        "| Field | Type | Offset | Size | Bits | Occurs | Range | Default | Role | If | Scaling "
+        "| Units | Description |"
     ),
-    "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
 )
 
 
@@ -568,6 +588,7 @@ def _field_table(rows: tuple[FieldLayout, ...]) -> list[str]:
             row.default,
             row.role,
             row.condition,
+            _scaling(row),
             row.units,
             row.description,
         )
@@ -642,7 +663,9 @@ def to_markdown(report: LayoutReport) -> str:
         (
             "Offsets and sizes in bytes; bits are positions inside the bit-group container "
             "(bit 0 = least significant bit). Array element fields are shown for the first "
-            "element."
+            "element. Ranges and defaults are raw values, as sent; Scaling gives the physical "
+            "value in the unit of the field (`raw * scale + offset`). Without it the raw value is "
+            "the physical one."
         ),
         "",
     ]

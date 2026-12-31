@@ -292,15 +292,15 @@ One measurement. Sent once per second.
 
 8 bytes, id 0x0001, little endian, bit order msb_first.
 
-| Field | Type | Offset | Size | Bits | Occurs | Range | Default | Role | If | Units | Description |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| node | u8 | 0 | 1 |  |  | 1..32 | 1 |  |  |  | Sensor node number |
-| time_ms | u32 | 1 | 4 |  |  |  |  |  |  | ms | Time since power-on |
-| temperature | i16 | 5 | 2 |  |  | -4000..12500 |  |  |  | degC | Air temperature, 0.01 degC per count |
-| status | u8 | 7 | 1 |  |  |  |  |  |  |  | 0 = ok; other values are fault codes |
+| Field | Type | Offset | Size | Bits | Occurs | Range | Default | Role | If | Scaling | Units | Description |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| node | u8 | 0 | 1 |  |  | 1..32 | 1 |  |  |  |  | Sensor node number |
+| time_ms | u32 | 1 | 4 |  |  |  |  |  |  |  | ms | Time since power-on |
+| temperature | i16 | 5 | 2 |  |  | -4000..12500 |  |  |  | raw * 0.01 | degC | Air temperature, 0.01 degC per count |
+| status | u8 | 7 | 1 |  |  |  |  |  |  |  |  | 0 = ok; other values are fault codes |
 ```
 
-The range is in raw counts and this table has no column for `scale`, so keep the scaling in the description as well.
+The range is in raw counts; the Scaling column gives the physical value in the unit of the field.
 `--format csv` writes the same layout for a spreadsheet; it is not the import format ([layout report](../LAYOUT.md)).
 For requirements, test and traceability documents see
 [documents and evidence](../tutorial/11_documents_and_evidence.md).
