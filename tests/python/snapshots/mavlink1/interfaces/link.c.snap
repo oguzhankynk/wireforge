@@ -250,6 +250,20 @@ static const wf_frame_format drone_mavlink_link_frame_format = {
     true
 };
 
+/** Possible payload sizes of the received messages, sorted by message id. */
+static const wf_payload_limit drone_mavlink_link_payload_limit_entries[4] = {
+    WF_PAYLOAD_LIMIT(0U, drone_mavlink_Heartbeat_MIN_WIRE_SIZE, drone_mavlink_Heartbeat_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(30U, drone_mavlink_Attitude_MIN_WIRE_SIZE, drone_mavlink_Attitude_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(33U, drone_mavlink_GlobalPositionInt_MIN_WIRE_SIZE, drone_mavlink_GlobalPositionInt_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(76U, drone_mavlink_CommandLong_MIN_WIRE_SIZE, drone_mavlink_CommandLong_MAX_WIRE_SIZE),
+};
+/** Lets the frame decoder refuse a length that its message id cannot have. */
+static const wf_payload_limit_table drone_mavlink_link_payload_limits = {
+    {5U, 1U},
+    drone_mavlink_link_payload_limit_entries,
+    4U
+};
+
 static wf_status drone_mavlink_link_dispatch(const void *context, const uint8_t *frame, size_t size)
 {
     return drone_mavlink_link_dispatch_frame((const drone_mavlink_link_handler *)context, frame, size);
@@ -259,6 +273,7 @@ void drone_mavlink_link_link_init(drone_mavlink_link_link *link, const wf_transp
 {
     wf_frame_decoder decoder;
     wf_frame_decoder_init(&decoder, &drone_mavlink_link_frame_format, drone_mavlink_checksum_mavlinkCrc, 2U);
+    wf_frame_decoder_set_payload_limits(&decoder, &drone_mavlink_link_payload_limits);
     wf_link_init_rx(&link->link, transport, true, &decoder, link->rx_storage,
                     sizeof(link->rx_storage), link->rx_frame, sizeof(link->rx_frame),
                     link->tx_frame,

@@ -128,7 +128,9 @@ An interface is one communication endpoint with a remote party (`our_to_nodeA`, 
 - `framing`: `none` (each transport read is one frame), `fixed` (`frame_size`), `sync_length` (header has `sync` and
   `payload_length`), `length_prefixed` (header has `payload_length`). Non-`none` kinds need `max_frame_size`
   (drives static buffer sizes). `length_counts` says what the length field covers (default `payload`).
-  `resync: true` rescans after garbage or bad frames.
+  `resync: true` rescans after garbage or bad frames; with `sync_length` framing, a `message_id` field and a
+  trailer checksum that covers `header_and_payload` the receiver then also refuses, as `InvalidLength`, a length that
+  the message id cannot have (docs/RUNTIME.md, "Checking the length against the message id").
 - `messages`: names or `{name, from?, id?, if?, since?}`; `id` overrides the message id on this interface.
 - `buffers.rx_bytes/tx_bytes`: optional circular/linear buffer sizes; default derived from `max_frame_size`.
 - `allow_trailing_bytes`: default false; leftover payload bytes give `TrailingBytes`.

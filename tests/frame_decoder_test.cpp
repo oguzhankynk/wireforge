@@ -21,6 +21,9 @@ using wireforge::FrameDecoder;
 using wireforge::FrameFormat;
 using wireforge::FramingKind;
 using wireforge::LengthCounts;
+using wireforge::payload_limit;
+using wireforge::PayloadLimit;
+using wireforge::PayloadLimitTable;
 using wireforge::Span;
 using wireforge::StaticSpscByteRing;
 using wireforge::Status;
@@ -379,6 +382,104 @@ TEST(FrameDecoder, NoHeapAllocation) {
     EXPECT_EQ(trap.allocations(), 0U);
 }
 
+// Limits for kSyncLength, sorted by id: 1 has exactly 3 bytes, 2 has 2 bytes or more, 5 up to 4.
+constexpr std::array<PayloadLimit, 3> kLimitEntries{{
+    payload_limit(1U, 3U, 3U),
+    payload_limit(2U, 2U, wireforge::kNoPayloadMaximum),
+    payload_limit(5U, 0U, 4U),
+}};
+constexpr PayloadLimitTable kLimits{{2U, 2U}, Span<const PayloadLimit>(kLimitEntries)};
+
+TEST(FrameDecoder, LengthThatTheMessageIdCannotHaveIsRejected) {
+    ::testing::Test::RecordProperty("requirements", "RTR-frame_decoder-011");
+    // A frame of message 1 with a wrong length and a matching CRC; a good frame starts inside it.
+    const Bytes good = make_frame(1U, {1U, 2U, 3U});
+    const Bytes wrong = make_frame(1U, good);
+    const Bytes stream = concat({good, wrong, good});
+    for (const std::size_t chunk : {1U, 2U, 3U, 7U, 64U}) {
+        FrameDecoder<Crc32> decoder(kSyncLength, kLimits);
+        const Outcome outcome = run(decoder, stream, {chunk});
+        const wireforge::FrameCounters& counters = decoder.counters();
+        EXPECT_EQ(outcome.frames, (std::vector<Bytes>{good, good, good})) << chunk;
+        EXPECT_EQ(outcome.errors, std::vector<Status>{Status::InvalidLength}) << chunk;
+        // One length error; what is skipped is the header of the wrong frame and its CRC.
+        EXPECT_TRUE(counters.length_errors.load() == 1U && counters.discarded_bytes.load() == 10U);
+    }
+    // Without limits the wrong frame is delivered as a whole.
+    EXPECT_EQ(run_whole(kSyncLength, stream).frames, (std::vector<Bytes>{good, wrong, good}));
+}
+
+TEST(FrameDecoder, ImpossibleLengthIsRejectedWithTheHeader) {
+    ::testing::Test::RecordProperty("requirements", "RTR-frame_decoder-011");
+    const Bytes frame = make_frame(1U, Bytes(4U, 0U));
+    StaticSpscByteRing<64> ring;
+    FrameDecoder<Crc32> decoder(kSyncLength, kLimits);
+    std::array<std::uint8_t, kMaxFrame> out{};
+    std::size_t size = 0U;
+    ASSERT_EQ(ring.write(Span<const std::uint8_t>(frame.data(), 5U)), 5U);
+    EXPECT_EQ(decoder.next(ring, Span<std::uint8_t>(out), size), Status::Truncated);
+    ASSERT_EQ(ring.write(Span<const std::uint8_t>(&frame.at(5), 1U)), 1U);
+    EXPECT_EQ(decoder.next(ring, Span<std::uint8_t>(out), size), Status::InvalidLength);
+    EXPECT_EQ(ring.size(), 5U);
+}
+
+// Whether a decoder with kLimits delivers a frame with these payload sizes, one bool per size.
+std::vector<bool> accepted(std::uint16_t message_id, const std::vector<std::size_t>& sizes) {
+    std::vector<bool> result;
+    for (const std::size_t size : sizes) {
+        FrameDecoder<Crc32> decoder(kSyncLength, kLimits);
+        const Bytes frame = make_frame(message_id, Bytes(size, 0U));
+        result.push_back(run(decoder, frame, {frame.size()}).frames.size() == 1U);
+    }
+    return result;
+}
+
+TEST(FrameDecoder, LimitsAreInclusiveAndPerMessageId) {
+    ::testing::Test::RecordProperty("requirements", "RTR-frame_decoder-011");
+    constexpr std::size_t kLargest = kMaxFrame - 10U;
+    EXPECT_EQ(accepted(1U, {0U, 2U, 3U, 4U}), (std::vector<bool>{false, false, true, false}));
+    EXPECT_EQ(accepted(2U, {1U, 2U, kLargest}), (std::vector<bool>{false, true, true}));
+    EXPECT_EQ(accepted(5U, {0U, 4U, 5U}), (std::vector<bool>{true, true, false}));
+    // Ids that the table does not have: below, between and above the entries.
+    constexpr std::array<std::uint16_t, 6> kUnknown{0U, 3U, 4U, 6U, 0x0100U, 0xFFFFU};
+    for (const std::uint16_t unknown : kUnknown) {
+        EXPECT_EQ(accepted(unknown, {0U, kLargest}), (std::vector<bool>{true, true})) << unknown;
+    }
+}
+
+TEST(FrameDecoder, PayloadLimitLookup) {
+    ::testing::Test::RecordProperty("requirements", "RTR-frame_decoder-011");
+    const Span<const PayloadLimit> entries(kLimitEntries);
+    EXPECT_TRUE(wireforge::payload_size_possible(entries, 1U, 3U));
+    EXPECT_FALSE(wireforge::payload_size_possible(entries, 1U, 4U));
+    // An id wider than the entries is not mistaken for the entry with the same low bits.
+    EXPECT_TRUE(wireforge::payload_size_possible(entries, 0x100000001U, 4U));
+    EXPECT_TRUE(wireforge::payload_size_possible(Span<const PayloadLimit>(), 1U, 4U));
+    EXPECT_TRUE(wireforge::payload_size_possible(entries, 2U, 100000U));
+    // Sizes that do not fit 16 bits make a limit weaker.
+    constexpr PayloadLimit kLarge = payload_limit(7U, 70000U, 80000U);
+    EXPECT_EQ(kLarge.min_size, 65535U);
+    EXPECT_EQ(kLarge.max_size, wireforge::kNoPayloadMaximum);
+}
+
+TEST(FrameDecoder, LimitsFollowTheFormat) {
+    ::testing::Test::RecordProperty("requirements", "RTR-frame_decoder-011");
+    // Without resync a refused length drops what is buffered, like any other error.
+    const Bytes good = make_frame(2U, {1U, 2U});
+    const Bytes wrong = make_frame(1U, {1U});
+    FrameDecoder<Crc32> dropping(with_resync(kSyncLength, false), kLimits);
+    const Outcome dropped = run(dropping, concat({wrong, good}), {64U});
+    EXPECT_TRUE(dropped.frames.empty());
+    EXPECT_EQ(dropped.errors, std::vector<Status>{Status::InvalidLength});
+    // A table without a message id field checks nothing.
+    constexpr PayloadLimitTable kNoField{{0U, 0U}, Span<const PayloadLimit>(kLimitEntries)};
+    FrameDecoder<Crc32> unchecked(kSyncLength, kNoField);
+    EXPECT_EQ(run(unchecked, wrong, {64U}).frames.size(), 1U);
+    // A message id field outside the header makes the decoder invalid.
+    constexpr PayloadLimitTable kOutside{{5U, 2U}, Span<const PayloadLimit>(kLimitEntries)};
+    EXPECT_FALSE(FrameDecoder<Crc32>(kSyncLength, kOutside).valid());
+}
+
 // Feeds `stream` into `ring` (as far as it fits, draining the decoder between writes) and returns
 // the statuses of all rejected frames; `out` is the destination of the delivered frames.
 template <typename Ring>
@@ -413,7 +514,7 @@ std::vector<Status> feed(FrameDecoder<Crc32>& decoder, Ring& ring, const Bytes& 
 // before a frame, a good frame, a wrong checksum, an impossible length, an output buffer that is
 // too small, and a frame cut short.
 template <typename Ring> void exercise_every_outcome(Ring& ring) {
-    FrameDecoder<Crc32> decoder(kSyncLength);
+    FrameDecoder<Crc32> decoder(kSyncLength, kLimits);
     std::array<std::uint8_t, kMaxFrame> out{};
     std::array<std::uint8_t, 8> small{};
     std::size_t delivered = 0U;
@@ -423,7 +524,7 @@ template <typename Ring> void exercise_every_outcome(Ring& ring) {
     append_unsigned(bogus, kSync, 2U, Endian::Big);
     append_unsigned(bogus, 1U, 2U, Endian::Big);
     append_unsigned(bogus, 500U, 2U, Endian::Big);
-    const Bytes good = make_frame(1U, {7U});
+    const Bytes good = make_frame(5U, {7U});
     const Bytes large = make_frame(3U, Bytes(20U, 1U));
     const Bytes cut(good.begin(), good.begin() + 8);
     static_cast<void>(feed(decoder, ring, concat({Bytes{0x01U, 0x02U, 0x03U}, good}),

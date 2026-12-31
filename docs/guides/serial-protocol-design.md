@@ -365,12 +365,12 @@ With `resync: true` the generated receiver skips one byte and rescans: on the st
 D.
 
 Limits: the framing kinds are `none`, `fixed`, `sync_length` and `length_prefixed`
-([schema](../SCHEMA_SPEC.md#10-interfaces)), so there is no COBS or SLIP. The receiver has no timer; a timeout stays
-in your code. Its frame search checks the length against the maximum frame size, not against the message id. A field
-appended to a message counts as a breaking change unless the interface sets `allow_trailing_bytes: true`. WireForge is
-free for development, evaluation and CI; production use needs a commercial license. The generated code and its runtime
-are MIT. Next: [your own protocol](../tutorial/03_your_own_protocol.md), and [when another tool fits
-better](../COMPARISON.md).
+([schema](../SCHEMA_SPEC.md#10-interfaces)), so there is no COBS or SLIP. The receiver has no timer; a timeout stays in
+your code. Its frame search checks the length against the maximum frame size and, with `resync: true` and a checksum
+over header and payload as here, against the sizes the message id can have. A field appended to a message counts as a
+breaking change unless the interface sets `allow_trailing_bytes: true`. WireForge is free for development, evaluation
+and CI; production use needs a commercial license. The generated code and its runtime are MIT. Next: [your own
+protocol](../tutorial/03_your_own_protocol.md), and [when another tool fits better](../COMPARISON.md).
 
 ## Checklist for a serial protocol specification
 ```text

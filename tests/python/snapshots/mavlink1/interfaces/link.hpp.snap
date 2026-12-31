@@ -17,6 +17,7 @@
 #include <wireforge/unhandled.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -103,6 +104,22 @@ inline constexpr wireforge::FrameFormat kFrameFormat{
 };
 /// @brief Frame decoder of this interface.
 using Decoder = wireforge::FrameDecoder<checksums::mavlinkCrc>;
+/// @brief Possible payload sizes of the received messages, sorted by message id.
+inline constexpr std::array<wireforge::PayloadLimit, 4U>
+    kPayloadLimitEntries{{
+    wireforge::payload_limit(0U, min_wire_size(wireforge::type_tag<Heartbeat>),
+        max_wire_size(wireforge::type_tag<Heartbeat>)),
+    wireforge::payload_limit(30U, min_wire_size(wireforge::type_tag<Attitude>),
+        max_wire_size(wireforge::type_tag<Attitude>)),
+    wireforge::payload_limit(33U, min_wire_size(wireforge::type_tag<GlobalPositionInt>),
+        max_wire_size(wireforge::type_tag<GlobalPositionInt>)),
+    wireforge::payload_limit(76U, min_wire_size(wireforge::type_tag<CommandLong>),
+        max_wire_size(wireforge::type_tag<CommandLong>)),
+}};
+/// @brief Lets the frame decoder refuse a length that its message id cannot have.
+inline constexpr wireforge::PayloadLimitTable kPayloadLimits{
+    {5U, 1U},
+    wireforge::Span<const wireforge::PayloadLimit>(kPayloadLimitEntries)};
 /// @brief Where the message id is inside a frame.
 inline constexpr wireforge::HeaderLayout kHeaderLayout{
     kHeaderSize, kTrailerSize, {5U, 1U},
@@ -502,7 +519,7 @@ private:
         return wireforge::first_error(attached, dispatcher.start());
     }
 
-    Decoder decoder_{kFrameFormat};
+    Decoder decoder_{kFrameFormat, kPayloadLimits};
     Dispatcher dispatcher_{kHeaderLayout};
     Receiver receiver_;
     wireforge::Status status_;

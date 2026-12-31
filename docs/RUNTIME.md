@@ -97,6 +97,40 @@ results do not depend on chunking. `next()` returns `Ok` (frame copied out), `Tr
 byte and rescans; without it every buffered byte is dropped. Bytes that cannot start a frame (wrong sync) are skipped
 silently and counted in `discarded_bytes`. Framing `none` needs no decoder (each transport read is one frame).
 
+### Checking the length against the message id
+A `FrameDecoder` made with a second argument, a `PayloadLimitTable`, also knows the smallest and largest payload of each
+message id. A length that the received id cannot have is then rejected as soon as the header is complete. The decoder
+does not wait for the bytes of a frame that does not exist, and with `resync` it finds a good frame that starts inside
+the wrong one, also when a checksum happens to match at the wrong length. Generated code passes this table
+(`kPayloadLimits`) by itself where the rules below allow it. In C it is a `wf_payload_limit_table`, set with
+`wf_frame_decoder_set_payload_limits()` after `wf_frame_decoder_init()`.
+
+- **What is reported.** `InvalidLength`, `length_errors` and `rx_rejected`, like a length above the maximum frame. Such a
+  frame no longer reaches the receiver: a wrong size used to be `Truncated`, `TrailingBytes` or (with a wrong header
+  constant) `ConstMismatch` in `rx_decode_errors`, with a call of the raw callback and of `onUnhandled`.
+- **What is never refused.** An id without an entry: unknown ids reach `onUnhandled` whatever their size.
+- **Where generated code checks.** On interfaces with `sync_length` framing, `resync: true`, a `message_id` field and a
+  trailer checksum that covers `header_and_payload`, for the messages the unit receives. Not without `resync`, where a
+  rejection drops everything received so far and with it the good frames behind the wrong one; not without such a
+  checksum, where a sync value in the refused payload could start a false frame that takes good frames with it; not for
+  `length_prefixed` and `fixed` framing; not without a message id, where frames of other types may share the line; not
+  for messages the unit only sends (`NotForThisNode`).
+- **False headers.** The payload of a refused frame is searched for a frame start, as after a wrong checksum. A false
+  header in it is normally rejected by the checksum (one of 8 bits matches by chance about once in 256 times), but with
+  a checksum too, a false header inside refused data can hold back the next good frame until more bytes arrive.
+- **Which sizes.** `min_wire_size()` to `max_wire_size()` of the message. There is no maximum with
+  `allow_trailing_bytes` and no minimum with `trim_trailing_zeros`, nor for a message with a `char` array that has
+  `occurs.min` and a variable length: docs/SCHEMA_SPEC.md (section 16) requires a count of at least `min`, but generated
+  receivers do not check it for `char` arrays at present, so the frame decoder does not refuse such a frame either. Ids
+  above 32 bits are not checked; a maximum of 65535 bytes or more is none.
+- **Turning it off.** A raw callback that has to see frames of any size (a gateway between versions) needs a decoder without
+  the table: give the link a `Decoder decoder{kFrameFormat}` of your own instead of `endpoint.decoder()`. In C, call
+  `wf_frame_decoder_set_payload_limits(&link.link.decoder, NULL)` after `_link_init()`.
+- **Cost.** 8 bytes of ROM per received message, one small table per interface and about 300 bytes of code (`-Os`, x86-64);
+  one pointer of RAM per decoder. The lookup is a binary search. A decoder without a table behaves as before.
+- **C code that uses the runtime directly.** Set up a `wf_frame_decoder` with `wf_frame_decoder_init()`, which also
+  clears the table. The struct grew by a pointer, so rebuild all objects that use it together.
+
 ## Dispatching
 Handlers are registered (`add`, `set_fallback`, `set_handler`) before `start()`, under the lock policy. `start()` sorts and
 freezes the table; afterwards `dispatch()`/`dispatch_frame()` take no lock and can run on several threads, and

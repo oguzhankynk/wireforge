@@ -281,6 +281,21 @@ static const wf_frame_format gnss_ubx_receiver_frame_format = {
     true
 };
 
+/** Possible payload sizes of the received messages, sorted by message id. */
+static const wf_payload_limit gnss_ubx_receiver_payload_limit_entries[5] = {
+    WF_PAYLOAD_LIMIT(5U, gnss_ubx_AckNak_MIN_WIRE_SIZE, gnss_ubx_AckNak_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(261U, gnss_ubx_AckAck_MIN_WIRE_SIZE, gnss_ubx_AckAck_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(1034U, gnss_ubx_MonVer_MIN_WIRE_SIZE, gnss_ubx_MonVer_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(1793U, gnss_ubx_NavPvt_MIN_WIRE_SIZE, gnss_ubx_NavPvt_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(2054U, gnss_ubx_CfgRate_MIN_WIRE_SIZE, gnss_ubx_CfgRate_MAX_WIRE_SIZE),
+};
+/** Lets the frame decoder refuse a length that its message id cannot have. */
+static const wf_payload_limit_table gnss_ubx_receiver_payload_limits = {
+    {2U, 2U},
+    gnss_ubx_receiver_payload_limit_entries,
+    5U
+};
+
 static wf_status gnss_ubx_receiver_dispatch(const void *context, const uint8_t *frame, size_t size)
 {
     return gnss_ubx_receiver_dispatch_frame((const gnss_ubx_receiver_handler *)context, frame, size);
@@ -290,6 +305,7 @@ void gnss_ubx_receiver_link_init(gnss_ubx_receiver_link *link, const wf_transpor
 {
     wf_frame_decoder decoder;
     wf_frame_decoder_init(&decoder, &gnss_ubx_receiver_frame_format, gnss_ubx_checksum_fletcher8, 2U);
+    wf_frame_decoder_set_payload_limits(&decoder, &gnss_ubx_receiver_payload_limits);
     wf_link_init_rx(&link->link, transport, true, &decoder, link->rx_storage,
                     sizeof(link->rx_storage), link->rx_frame, sizeof(link->rx_frame),
                     link->tx_frame,

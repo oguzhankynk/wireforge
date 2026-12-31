@@ -212,6 +212,19 @@ static const wf_frame_format demo_system_a_b_frame_format = {
     true
 };
 
+/** Possible payload sizes of the received messages, sorted by message id. */
+static const wf_payload_limit demo_system_a_b_payload_limit_entries[3] = {
+    WF_PAYLOAD_LIMIT(16U, demo_system_Command_MIN_WIRE_SIZE, demo_system_Command_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(32U, demo_system_Status_MIN_WIRE_SIZE, demo_system_Status_MAX_WIRE_SIZE),
+    WF_PAYLOAD_LIMIT(80U, demo_system_VersionQuery_MIN_WIRE_SIZE, demo_system_VersionQuery_MAX_WIRE_SIZE),
+};
+/** Lets the frame decoder refuse a length that its message id cannot have. */
+static const wf_payload_limit_table demo_system_a_b_payload_limits = {
+    {2U, 1U},
+    demo_system_a_b_payload_limit_entries,
+    3U
+};
+
 static wf_status demo_system_a_b_dispatch(const void *context, const uint8_t *frame, size_t size)
 {
     const demo_system_a_b_link *link = (const demo_system_a_b_link *)context;
@@ -225,6 +238,7 @@ void demo_system_a_b_link_init(demo_system_a_b_link *link, const wf_transport *t
     (void)memset(&link->message_counters, 0, sizeof(link->message_counters));
     wf_frame_decoder decoder;
     wf_frame_decoder_init(&decoder, &demo_system_a_b_frame_format, demo_system_checksum_frameCrc, 4U);
+    wf_frame_decoder_set_payload_limits(&decoder, &demo_system_a_b_payload_limits);
     wf_link_init_rx(&link->link, transport, true, &decoder, link->rx_storage,
                     sizeof(link->rx_storage), link->rx_frame, sizeof(link->rx_frame),
                     link->tx_frame,

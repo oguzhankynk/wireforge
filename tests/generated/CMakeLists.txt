@@ -58,6 +58,27 @@ wireforge_generate(generate_avionics_demo 02_multi_interface_avionics avionics_d
 wireforge_generate(generate_edge_cases 03_edge_cases edge_cases
                    ${gen}/edge_cases/interfaces/loopback.hpp)
 
+wireforge_generate(generate_payload_limits ../tests/models/payload_limits payload_limits
+                   ${gen}/payload_limits/interfaces/bare.hpp
+                   ${gen}/payload_limits/interfaces/uart.hpp
+                   ${gen}/payload_limits/interfaces/strict.hpp)
+
+# The generated C code of the same model, with the C test project, in a directory of its own.
+set(limits_c_dir ${CMAKE_CURRENT_BINARY_DIR}/include_c)
+set(limits_c_sources ${limits_c_dir}/payload_limits/model.c)
+foreach(interface uart wide open trimmed strict bare)
+  list(APPEND limits_c_sources ${limits_c_dir}/payload_limits/interfaces/${interface}.c)
+endforeach()
+add_custom_command(
+  OUTPUT ${limits_c_sources} ${limits_c_dir}/payload_limits/generated_tests/handlers.hpp
+  COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${PROJECT_SOURCE_DIR}/codegen
+          ${Python3_EXECUTABLE} -m wireforge.generate
+          ${PROJECT_SOURCE_DIR}/tests/models/payload_limits -o ${limits_c_dir} --tests --language c
+  DEPENDS ${PROJECT_SOURCE_DIR}/tests/models/payload_limits/project.yaml
+          ${WIREFORGE_GENERATOR_SOURCES}
+  COMMENT "Generating C for payload_limits"
+  VERBATIM)
+
 set(WIREFORGE_AVIONICS_INCLUDE ${PROJECT_SOURCE_DIR}/examples/02_multi_interface_avionics/app/include)
 set(WIREFORGE_PROFILE_A PLATFORM_A=1 MAX_TRACKS=3 CHANNELS=3 WIREFORGE_PROFILE_platformA)
 set(WIREFORGE_PROFILE_B PLATFORM_B=1 MAX_TRACKS=5 CHANNELS=5 WIREFORGE_PROFILE_platformB)
@@ -206,3 +227,37 @@ wireforge_differential_test(generated_suite_avionics_a 02_multi_interface_avioni
                             PROFILE platformA PLUGINS ${avionics_plugins})
 wireforge_differential_test(generated_suite_avionics_b 02_multi_interface_avionics avionics_demo/platformB
                             PROFILE platformB PLUGINS ${avionics_plugins})
+
+# The length check by message id: the generated C++ and C receivers of one model side by side, and
+# both against the reference receiver.
+add_library(payload_limits_c STATIC ${limits_c_sources})
+target_include_directories(payload_limits_c PUBLIC ${limits_c_dir})
+# Checked with the warnings of C code, but not by clang-tidy, which reads its files from the
+# compilation database. It would report readability-redundant-casting in the .c file of every
+# interface with a checksum: the encoder casts the checksum, already a uint64_t, to uint64_t.
+set_target_properties(payload_limits_c PROPERTIES EXPORT_COMPILE_COMMANDS OFF)
+target_link_libraries(payload_limits_c PUBLIC wireforge::runtime_c
+                      PRIVATE wireforge_c_warnings wireforge_instrumentation)
+wireforge_generated_test(payload_limits_test payload_limits_test.cpp generate_payload_limits)
+target_link_libraries(payload_limits_test PRIVATE payload_limits_c)
+# The C headers have C casts; their warnings are those of C code (payload_limits_c).
+target_include_directories(payload_limits_test SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/runtime/include
+                           ${limits_c_dir})
+wireforge_generated_suite(generated_suite_payload_limits payload_limits generate_payload_limits)
+wireforge_differential_test(generated_suite_payload_limits ../tests/models/payload_limits
+                            payload_limits/default)
+add_executable(payload_limits_c_harness payload_limits_c_harness.cpp
+               ${limits_c_dir}/payload_limits/generated_tests/handlers.hpp)
+target_include_directories(payload_limits_c_harness SYSTEM PRIVATE
+                           ${PROJECT_SOURCE_DIR}/runtime/include ${limits_c_dir}
+                           ${limits_c_dir}/payload_limits/generated_tests)
+target_link_libraries(payload_limits_c_harness PRIVATE payload_limits_c GTest::gtest
+                      Threads::Threads wireforge_warnings wireforge_instrumentation)
+if(NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME payload_limits_c_differential
+           COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${PROJECT_SOURCE_DIR}/codegen
+                   ${Python3_EXECUTABLE} -m wireforge.differential
+                   ${PROJECT_SOURCE_DIR}/tests/models/payload_limits
+                   --harness $<TARGET_FILE:payload_limits_c_harness> --kinds FS --frames 40)
+  set_tests_properties(payload_limits_c_differential PROPERTIES TIMEOUT 300)
+endif()

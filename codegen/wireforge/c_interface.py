@@ -24,6 +24,7 @@ from wireforge.cpp_interface import (
     header_is_written,
     is_automatic,
     is_checked_constant,
+    limited_messages,
     narrow_field_ok,
     needs_frame_check,
 )
@@ -96,6 +97,7 @@ class CInterface:
         self.received = [e for e in self.entries if way[e.name] in ("receive", "both")]
         self.passive = [e for e in self.entries if way[e.name] == "send"]
         self.counters = interface.message_counters
+        self.limited = limited_messages(project, interface)
         self.out = Writer()
 
     # --- layout ---------------------------------------------------------------------------------
@@ -1092,6 +1094,43 @@ class CInterface:
             "};"
         )
 
+    def _payload_limits(self) -> list[str]:
+        """Return the payload sizes per message id that the frame decoder checks a length with."""
+        id_field = self._role("message_id")
+        if not self.limited or id_field is None:
+            return []
+        ip = self.ip
+        lines = [
+            "",
+            _doc("Possible payload sizes of the received messages, sorted by message id."),
+            f"static const wf_payload_limit {ip}_payload_limit_entries[{len(self.limited)}] = {{",
+        ]
+        for item in self.limited:
+            size = f"{self.names.tname(item.name)}_@_WIRE_SIZE"
+            low = size.replace("@", "MIN") if item.minimum else "0U"
+            high = size.replace("@", "MAX") if item.maximum else "WF_NO_PAYLOAD_MAXIMUM"
+            entry = [f"    WF_PAYLOAD_LIMIT({item.identifier}U, {low}, {high}),"]
+            if item.condition is not None:
+                # Without the message its id is unknown and has no limits.
+                entry = [
+                    f"#if {self.names.condition(item.condition)}",
+                    *entry,
+                    "#else",
+                    f"    WF_PAYLOAD_LIMIT({item.identifier}U, 0U, WF_NO_PAYLOAD_MAXIMUM),",
+                    "#endif",
+                ]
+            lines += entry
+        return [
+            *lines,
+            "};",
+            _doc("Lets the frame decoder refuse a length that its message id cannot have."),
+            f"static const wf_payload_limit_table {ip}_payload_limits = {{",
+            f"    {{{id_field.offset}U, {id_field.width}U}},",
+            f"    {ip}_payload_limit_entries,",
+            f"    {len(self.limited)}U",
+            "};",
+        ]
+
     def _source_link(self) -> None:
         ip = self.ip
         checksum = self._trailer_checksum()
@@ -1102,6 +1141,7 @@ class CInterface:
         self._lines(
             [
                 self._frame_format(),
+                *self._payload_limits(),
                 "",
                 (
                     f"static wf_status {ip}_dispatch(const void *context, const uint8_t *frame, "
@@ -1119,6 +1159,11 @@ class CInterface:
                 *self._link_counter_init(),
                 "    wf_frame_decoder decoder;",
                 f"    wf_frame_decoder_init(&decoder, &{ip}_frame_format, {function}, {size}U);",
+                *(
+                    [f"    wf_frame_decoder_set_payload_limits(&decoder, &{ip}_payload_limits);"]
+                    if self.limited
+                    else []
+                ),
                 (
                     f"    wf_link_init_rx(&link->link, transport, {framed}, &decoder, "
                     "link->rx_storage,"

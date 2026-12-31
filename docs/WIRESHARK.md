@@ -80,6 +80,9 @@ Without a hook the field gets a *Note* `Checksum not verified`. The MAVLink 2 mo
 its own place in the project, so a message added to the model is verified too.
 
 ## Limits
+- The dissector does not check the length against the message id before it takes a frame, as generated receivers do on
+  `resync: true` interfaces with a checksum over header and payload (docs/RUNTIME.md): it shows the frame as a whole
+  with its problem, `[Truncated]` or `[TrailingBytes]`. A good frame that starts inside such a frame is not shown.
 - There is no heuristic detection: bind a protocol by port, user DLT or Decode As.
 - Over UDP, a frame that does not fit the datagram is `[Truncated]`; frames are never reassembled across datagrams.
 - Wireshark 3.6 is the oldest version the plugin is tested with. Older versions are not tested.

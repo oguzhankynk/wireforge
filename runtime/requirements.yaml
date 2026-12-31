@@ -270,6 +270,12 @@ requirements:
     code: [FrameDecoder, counters]
     text: The decoder shall work on a locked ring and shall reset its counters on request.
     verification: test
+  RTR-frame_decoder-011:
+    header: frame_decoder.hpp
+    code: [PayloadLimitTable, PayloadLimit, payload_limit, payload_size_possible, FrameDecoder, next]
+    text: With a table of payload limits, a length that gives a payload size outside the limits of the received message id shall be reported as InvalidLength as soon as the header is complete; a message id without an entry, and a decoder without a table, shall have no such limits.
+    realizes: [FRAME_LENGTH]
+    verification: test
 
   RTR-delegate-001:
     header: delegate.hpp
