@@ -295,3 +295,201 @@ def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     output = capsys.readouterr().out
     assert "VERSION BUMP TOO SMALL" in output
     assert "breaking: interface main / message Command" in output
+
+
+def _command_fields(*names: str) -> dict[str, Any]:
+    fields = [{"name": name, "type": "u8"} for name in names]
+    return {"set": ["messages", "Command", "fields"], "value": fields}
+
+
+def _point_fields(*names: str) -> dict[str, Any]:
+    fields = [{"name": name, "type": "i32"} for name in names]
+    return {"set": ["types", "Point", "fields"], "value": fields}
+
+
+def _flag_fields(*names: str) -> dict[str, Any]:
+    fields = [{"name": name, "type": "u8", "bits": 4} for name in names]
+    return {"set": ["types", "Flags", "fields"], "value": fields}
+
+
+def _arrays(*names: str) -> dict[str, Any]:
+    fields = [{"name": name, "type": "Flags", "occurs": {"max": 2, "min": 2}} for name in names]
+    return {"set": ["messages", "Command", "fields"], "value": fields}
+
+
+def _nested_and_flat(inner: str, outer: str) -> list[dict[str, Any]]:
+    fields = [{"name": "point", "type": "Point"}, {"name": outer, "type": "i32"}]
+    return [
+        _point_fields("x", inner),
+        {"set": ["messages", "Command", "fields"], "value": fields},
+    ]
+
+
+def _between(
+    tmp_path: Path, old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> compat.InterfaceReport:
+    before, after = _write(tmp_path / "old", old), _write(tmp_path / "new", new)
+    reports, issues = compat.compare_paths(before, after, ["main"])
+    assert issues == [], [str(issue) for issue in issues]
+    return reports[0]
+
+
+# (name, old, new, fields that are reported as moved)
+MOVES: list[tuple[str, list[dict[str, Any]], list[dict[str, Any]], set[str]]] = [
+    ("neighbours", [_command_fields("a", "b")], [_command_fields("b", "a")], {"a", "b"}),
+    ("apart", [_command_fields("a", "b", "c")], [_command_fields("c", "b", "a")], {"a", "c"}),
+    ("rotation", [_command_fields("a", "b", "c")], [_command_fields("c", "a", "b")], set("abc")),
+    ("shift", [_command_fields("a", "b")], [_command_fields("b", "c")], {"b"}),
+    ("nested", [_point_fields("x", "y")], [_point_fields("y", "x")], {"points[].x", "points[].y"}),
+    ("bits", [_flag_fields("p", "q")], [_flag_fields("q", "p")], {"flags.p", "flags.q"}),
+    ("arrays", [_arrays("a", "b")], [_arrays("b", "a")], {"a", "b"}),
+    ("across", _nested_and_flat("y", "z"), _nested_and_flat("z", "y"), {"point.z", "y"}),
+]
+
+
+@pytest.mark.parametrize(("old", "new", "moved"), [r[1:] for r in MOVES], ids=[r[0] for r in MOVES])
+def test_fields_of_one_type_that_trade_places_are_breaking(
+    tmp_path: Path, old: list[dict[str, Any]], new: list[dict[str, Any]], moved: set[str]
+) -> None:
+    report = _between(tmp_path, old, new)
+    assert report.required_bump == "major"
+    found = {
+        change.where.rsplit("field ", 1)[1]
+        for change in report.changes
+        if "moved from another position" in change.message
+    }
+    assert found == moved, [str(change) for change in report.changes]
+
+
+def test_a_field_put_before_one_of_its_type_is_breaking_with_trailing_bytes(tmp_path: Path) -> None:
+    trailing = {"set": ["interfaces", "main", "allow_trailing_bytes"], "value": True}
+    report = _between(
+        tmp_path, [trailing, _command_fields("a")], [trailing, _command_fields("x", "a")]
+    )
+    assert report.required_bump == "major"
+    text = "\n".join(str(change) for change in report.changes)
+    assert "field x: takes the place of a, which moved" in text
+    assert "field a: moved to the end" in text
+
+
+def test_genuine_renames_stay_compatible(tmp_path: Path) -> None:
+    def message(name: str) -> dict[str, Any]:
+        fields = [{"name": name, "type": "Point"}, {"name": "flags", "type": "Flags"}]
+        return {"set": ["messages", "Command", "fields"], "value": fields}
+
+    report = _between(
+        tmp_path,
+        [message("point"), _point_fields("x", "y"), _flag_fields("p", "x")],
+        # `x` leaves Flags but stays in Point, so it is not the `x` of Point that moved.
+        [message("place"), _point_fields("x", "z"), _flag_fields("p", "w")],
+    )
+    assert {change.severity for change in report.changes} == {"compatible"}, report.changes
+    assert report.required_bump == "minor"
+
+
+def _two_structs(
+    first: tuple[str, ...], middle: str, last: tuple[str, ...], *appended: str
+) -> list[dict[str, Any]]:
+    """Return a Command of struct `inn`, a plain field and struct `ot`, all of them bytes."""
+
+    def struct(names: tuple[str, ...]) -> dict[str, Any]:
+        return {"fields": [{"name": name, "type": "u8"} for name in names]}
+
+    fields = [
+        {"name": "inn", "type": "In"},
+        {"name": middle, "type": "u8"},
+        {"name": "ot", "type": "Ot"},
+        *({"name": name, "type": "u8"} for name in appended),
+    ]
+    return [
+        {"set": ["types", "In"], "value": struct(first)},
+        {"set": ["types", "Ot"], "value": struct(last)},
+        {"set": ["messages", "Command", "fields"], "value": fields},
+    ]
+
+
+STRUCTS = _two_structs(("seq", "status"), "temp", ("aa", "bb"))
+TRAILING: dict[str, Any] = {
+    "set": ["interfaces", "main", "allow_trailing_bytes"],
+    "value": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("new", "expected"),
+    [
+        (
+            _two_structs(("seq", "temp"), "mode", ("aa", "bb")),
+            ["field inn.temp: moved from", "field mode: takes the place of temp"],
+        ),
+        (
+            _two_structs(("seq", "aa"), "temp", ("zz", "bb")),
+            ["field inn.aa: moved from", "field ot.zz: takes the place of ot.aa"],
+        ),
+        (
+            _two_structs(("seq", "x"), "temp", ("aa", "bb"), "status"),
+            ["field inn.x: takes the place of inn.status", "field status: moved to the end"],
+        ),
+    ],
+    ids=["out_of_a_message", "between_structs", "to_the_end"],
+)
+def test_a_field_that_moves_across_a_struct_boundary_is_breaking(
+    tmp_path: Path, new: list[dict[str, Any]], expected: list[str]
+) -> None:
+    report = _between(tmp_path, [TRAILING, *STRUCTS], [TRAILING, *new])
+    assert report.required_bump == "major"
+    text = "\n".join(str(change) for change in report.changes)
+    assert all(fragment in text for fragment in expected), text
+    assert {change.severity for change in report.changes} == {"breaking"}, text
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (STRUCTS, _two_structs(("seq", "state"), "mode", ("first", "bb"))),
+        (STRUCTS, _two_structs(("seq", "status"), "temp", ("aa", "bb"), "tail")),
+        # `x` stays in the other struct, so it did not leave it.
+        (
+            _two_structs(("x", "y"), "temp", ("x", "z")),
+            _two_structs(("x", "y"), "temp", ("w", "z"), "tail"),
+        ),
+        (STRUCTS, _two_structs(("seq", "status"), "temp", ("seq", "bb"), "status")),
+    ],
+    ids=["renames", "append", "common_name_left_one", "common_name_added"],
+)
+def test_independent_renames_and_appended_fields_stay_compatible(
+    tmp_path: Path, old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> None:
+    report = _between(tmp_path, [TRAILING, *old], [TRAILING, *new])
+    assert report.required_bump == "minor", [str(change) for change in report.changes]
+
+
+def _with_header(name: str, *payload: str) -> list[dict[str, Any]]:
+    field = {"name": name, "type": "u8"}
+    return [
+        {"insert": ["interfaces", "main", "header", "fields", 3], "value": field},
+        _command_fields(*payload),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("new", "required"),
+    [
+        (_with_header("q", "src", "z"), "major"),
+        (_with_header("q", "p", "z"), "major"),
+        (_with_header("origin", "q", "z", "src"), "major"),
+        (_with_header("origin", "p", "z"), "minor"),
+    ],
+    ids=["trade", "into_the_header", "to_the_end", "renames"],
+)
+def test_a_field_that_moves_between_header_and_payload_is_breaking(
+    tmp_path: Path, new: list[dict[str, Any]], required: str
+) -> None:
+    report = _between(tmp_path, [TRAILING, *_with_header("src", "q", "z")], [TRAILING, *new])
+    assert report.required_bump == required, [str(change) for change in report.changes]
+
+
+def test_swapped_enum_values_are_breaking(tmp_path: Path) -> None:
+    values = {"idle": 0, "run": 2, "stop": 1}
+    report = _report(tmp_path, [{"set": ["enums", "Mode", "values"], "value": values}])
+    assert report.required_bump == "major"

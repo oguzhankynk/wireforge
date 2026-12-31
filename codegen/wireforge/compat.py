@@ -1,6 +1,7 @@
 """Compare two versions of a project interface by interface and classify every difference.
 
-- breaking: the wire format or the accepted values changed; old and new peers cannot interoperate;
+- breaking: the wire format, the accepted values or the place of a field changed; old and new peers
+  cannot interoperate;
 - compatible: peers still interoperate (renames, new messages, defaults, trailing fields that old
   receivers ignore);
 - doc: only descriptions or units changed.
@@ -299,16 +300,93 @@ def _differences(old: Pairs, new: Pairs) -> str:
     )
 
 
+def _split(path: str) -> tuple[str, str]:
+    """Split a dotted path into the prefix of its struct (with the dot, or empty) and the name."""
+    head, dot, name = path.rpartition(".")
+    return head + dot, name
+
+
+def _name(item: _Element) -> str:
+    return _split(item.path)[1]
+
+
+class _Matching:
+    """Two lists of elements, matched by position and layout.
+
+    `left` has the names that are no longer where they were in the old list, `arrived` the names
+    that are new at their place in the new list. A name that both elements of a pair have stayed,
+    also when the struct around it was renamed.
+    """
+
+    def __init__(self, old: list[_Element], new: list[_Element]) -> None:
+        self.old = old
+        self.new = new
+        self.pairs: list[tuple[_Element, _Element]] = []
+        self.rest: list[tuple[str, int, int, int, int]] = []
+        matcher = difflib.SequenceMatcher(
+            a=[item.layout for item in old], b=[item.layout for item in new], autojunk=False
+        )
+        for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+            if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+                self.pairs += zip(old[i1:i2], new[j1:j2], strict=True)
+            else:
+                self.rest.append((tag, i1, i2, j1, j2))
+        stayed = [(a.path, b.path) for a, b in self.pairs if _name(a) == _name(b)]
+        old_stayed = {path for path, _ in stayed}
+        new_stayed = {path for _, path in stayed}
+        self.left = {_name(item) for item in old if item.path not in old_stayed}
+        self.arrived = {_name(item) for item in new if item.path not in new_stayed}
+
+
 @dataclass(frozen=True)
 class _Scope:
-    """Where a list of elements lives and whether appended elements are tolerated."""
+    """Where a list of elements lives and whether appended elements are tolerated.
+
+    `around` holds the other parts of the same frame: a field can move between them.
+    """
 
     where: str
     trailing_ok: bool
     variant: str
+    around: tuple[_Matching, ...] = ()
 
 
-def _compare_matched(old: _Element, new: _Element, scope: _Scope, report: _Comparison) -> None:
+class _Moves:
+    """Tells a rename from a move among elements that were matched by position and layout.
+
+    A name that both versions know is the same field: when it is at another position, the bytes
+    changed their meaning although the layout is equal. Inside one struct every name of the other
+    version counts. In another struct or another part of the frame a name counts when it left its
+    old place or is new at its place; a name that several structs have and that stayed in the
+    others says nothing about this one.
+    """
+
+    def __init__(self, matching: _Matching, around: tuple[_Matching, ...]) -> None:
+        self.old_paths = {item.path for item in matching.old}
+        self.new_paths = {item.path for item in matching.new}
+        self.left = matching.left.union(*(part.left for part in around))
+        self.arrived = matching.arrived.union(*(part.arrived for part in around))
+
+    def describe(self, old: _Element, new: _Element) -> str | None:
+        """Return how the field at this position changed its meaning, or None (same or renamed)."""
+        old_struct, before = _split(old.path)
+        new_struct, after = _split(new.path)
+        if before == after:
+            return None
+        if old_struct + after in self.old_paths or after in self.left:
+            return f"moved from another position; its place held {old.path}"
+        if new_struct + before in self.new_paths or before in self.arrived:
+            return f"takes the place of {old.path}, which moved"
+        return None
+
+    def known(self, item: _Element) -> bool:
+        """Whether an appended field was somewhere else in the old version."""
+        return item.path in self.old_paths or _name(item) in self.left
+
+
+def _compare_matched(
+    old: _Element, new: _Element, moves: _Moves, scope: _Scope, report: _Comparison
+) -> None:
     where = f"{scope.where} / field {new.path}"
     checks = (
         (old.layout, new.layout, BREAKING, "wire layout changed"),
@@ -316,7 +394,10 @@ def _compare_matched(old: _Element, new: _Element, scope: _Scope, report: _Compa
         (old.compatible, new.compatible, COMPATIBLE, "default changed"),
         (old.doc, new.doc, DOC, "documentation changed"),
     )
-    if old.path.rsplit(".", 1)[-1] != new.path.rsplit(".", 1)[-1]:
+    moved = moves.describe(old, new)
+    if moved is not None:
+        report.add(Change(BREAKING, where, moved), scope.variant)
+    elif _name(old) != _name(new):
         report.add(Change(COMPATIBLE, where, f"renamed from {old.path}"), scope.variant)
     for before, after, severity, text in checks:
         if before != after:
@@ -325,17 +406,13 @@ def _compare_matched(old: _Element, new: _Element, scope: _Scope, report: _Compa
             )
 
 
-def _compare_elements(
-    old: list[_Element], new: list[_Element], scope: _Scope, report: _Comparison
-) -> None:
-    matcher = difflib.SequenceMatcher(
-        a=[item.layout for item in old], b=[item.layout for item in new], autojunk=False
-    )
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
-            for before, after in zip(old[i1:i2], new[j1:j2], strict=True):
-                _compare_matched(before, after, scope, report)
-        elif tag == "insert" and i1 == len(old):
+def _compare_elements(matching: _Matching, scope: _Scope, report: _Comparison) -> None:
+    old, new = matching.old, matching.new
+    moves = _Moves(matching, scope.around)
+    for before, after in matching.pairs:
+        _compare_matched(before, after, moves, scope, report)
+    for tag, i1, i2, j1, j2 in matching.rest:
+        if tag == "insert" and i1 == len(old):
             severity = COMPATIBLE if scope.trailing_ok else BREAKING
             reason = (
                 "old receivers ignore trailing bytes"
@@ -344,7 +421,12 @@ def _compare_elements(
             )
             for item in new[j1:j2]:
                 where = f"{scope.where} / field {item.path}"
-                report.add(Change(severity, where, f"field appended; {reason}"), scope.variant)
+                change = (
+                    Change(BREAKING, where, "moved to the end")
+                    if moves.known(item)
+                    else Change(severity, where, f"field appended; {reason}")
+                )
+                report.add(change, scope.variant)
         else:
             for item in old[i1:i2]:
                 where = f"{scope.where} / field {item.path}"
@@ -402,25 +484,60 @@ def _compare_framing(
             report.add(Change(COMPATIBLE, where, f"{key} {before} -> {after}"), variant)
 
 
-def _compare_frame_part(
-    old: tuple[Field, ...] | None,
-    new: tuple[Field, ...] | None,
-    where: str,
-    sides: tuple[_Side, _Side],
-    report: _Comparison,
+def _match_fields(
+    old: tuple[Field, ...] | None, new: tuple[Field, ...] | None, sides: tuple[_Side, _Side]
+) -> _Matching:
+    return _Matching(sides[0].flattener.fields(old or ()), sides[1].flattener.fields(new or ()))
+
+
+def _match_payloads(
+    old: Interface, new: Interface, sides: tuple[_Side, _Side]
+) -> dict[str, _Matching]:
+    """Match the fields of every message that both versions of an interface carry."""
+    before, after = sides[0].project.messages, sides[1].project.messages
+    names = _message_ids(sides[0].project, old).keys() & _message_ids(sides[1].project, new).keys()
+    return {
+        name: _match_fields(before[name].fields, after[name].fields, sides)
+        for name in sorted(names)
+    }
+
+
+def _compare_frame(
+    old: Interface, new: Interface, sides: tuple[_Side, _Side], report: _Comparison
 ) -> None:
+    """Compare the header, the trailer and the messages, which can exchange fields."""
+    where = f"interface {new.name}"
+    header = _match_fields(old.header, new.header, sides)
+    trailer = _match_fields(old.trailer, new.trailer, sides)
+    payloads = _match_payloads(old, new, sides)
     variant = sides[1].flattener.variant.name
-    if (old is None) != (new is None):
-        report.add(Change(BREAKING, where, "added" if old is None else "removed"), variant)
-        return
-    scope = _Scope(where, trailing_ok=False, variant=variant)
-    _compare_elements(
-        sides[0].flattener.fields(old or ()), sides[1].flattener.fields(new or ()), scope, report
-    )
+    if (old.header is None) != (new.header is None):
+        text = "added" if old.header is None else "removed"
+        report.add(Change(BREAKING, f"{where} / header", text), variant)
+    else:
+        around = (trailer, *payloads.values())
+        scope = _Scope(f"{where} / header", trailing_ok=False, variant=variant, around=around)
+        _compare_elements(header, scope, report)
+    around = (header, *payloads.values())
+    scope = _Scope(f"{where} / trailer", trailing_ok=False, variant=variant, around=around)
+    _compare_elements(trailer, scope, report)
+    _compare_messages(old, new, sides, _Frame(payloads, (header, trailer)), report)
+
+
+@dataclass(frozen=True)
+class _Frame:
+    """The matched fields of every common message and of the parts around the payload."""
+
+    payloads: dict[str, _Matching]
+    around: tuple[_Matching, ...]
 
 
 def _compare_messages(
-    old: Interface, new: Interface, sides: tuple[_Side, _Side], report: _Comparison
+    old: Interface,
+    new: Interface,
+    sides: tuple[_Side, _Side],
+    frame: _Frame,
+    report: _Comparison,
 ) -> None:
     variant = sides[1].flattener.variant.name
     old_ids = _message_ids(sides[0].project, old)
@@ -437,19 +554,18 @@ def _compare_messages(
             continue
         if old_ids[name] != identifier:
             report.add(Change(BREAKING, where, f"id {old_ids[name]} -> {identifier}"), variant)
-        _compare_message_body(name, (old, new), sides, report)
+        _compare_message_body(name, (old, new), sides, frame, report)
 
 
 def _compare_message_body(
     name: str,
     interfaces: tuple[Interface, Interface],
     sides: tuple[_Side, _Side],
+    frame: _Frame,
     report: _Comparison,
 ) -> None:
     old_project, new_project = sides[0].project, sides[1].project
-    before, after = old_project.messages.get(name), new_project.messages.get(name)
-    if before is None or after is None:
-        return
+    before, after = old_project.messages[name], new_project.messages[name]
     old_iface, new_iface = interfaces
     variant = sides[1].flattener.variant.name
     where = f"interface {new_iface.name} / message {name}"
@@ -458,15 +574,18 @@ def _compare_message_body(
         new_value = _effective(new_project, new_iface, after, key)
         if old_value != new_value:
             report.add(Change(BREAKING, where, f"{key} {old_value} -> {new_value}"), variant)
-    if before.description != after.description:
-        report.add(Change(DOC, where, "description changed"), variant)
-    scope = _Scope(where, trailing_ok=old_iface.allow_trailing_bytes, variant=variant)
-    _compare_elements(
-        sides[0].flattener.fields(before.fields),
-        sides[1].flattener.fields(after.fields),
-        scope,
-        report,
-    )
+    trailing_ok = old_iface.allow_trailing_bytes
+    scope = _Scope(where, trailing_ok=trailing_ok, variant=variant, around=frame.around)
+    _compare_definition((before, after), frame.payloads[name], scope, report)
+
+
+def _compare_definition(
+    messages: tuple[Struct, Struct], matching: _Matching, scope: _Scope, report: _Comparison
+) -> None:
+    """Compare what a message says itself: its description and its fields."""
+    if messages[0].description != messages[1].description:
+        report.add(Change(DOC, scope.where, "description changed"), scope.variant)
+    _compare_elements(matching, scope, report)
 
 
 def compare_interface(old: Project, new: Project, name: str) -> InterfaceReport:
@@ -487,13 +606,7 @@ def compare_interface(old: Project, new: Project, name: str) -> InterfaceReport:
     comparison = _Comparison(old, new)
     for sides in comparison.pairs():
         _compare_framing(before, after, sides, comparison)
-        _compare_frame_part(
-            before.header, after.header, f"interface {name} / header", sides, comparison
-        )
-        _compare_frame_part(
-            before.trailer, after.trailer, f"interface {name} / trailer", sides, comparison
-        )
-        _compare_messages(before, after, sides, comparison)
+        _compare_frame(before, after, sides, comparison)
     if before.description != after.description:
         comparison.add(Change(DOC, f"interface {name}", "description changed"), "")
     _compare_units(before, after, comparison)

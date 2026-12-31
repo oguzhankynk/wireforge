@@ -168,11 +168,18 @@ profile and classifies every difference:
 - **breaking** (requires a major bump): any wire layout change of a header, trailer or message field (type, bits,
   occurs, const, reserved, checksum, role), inserted/removed/reordered fields, changed `min`/`max` or enum values,
   message id, effective endian or bit order, framing kind/sizes/`length_counts`, direction, removed messages;
-  fields appended to a message unless the old interface has `allow_trailing_bytes: true`;
+  fields appended to a message unless the old interface has `allow_trailing_bytes: true`; fields that moved (see below);
 - **compatible** (minor): renamed fields, changed defaults, added messages, `resync` or `allow_trailing_bytes` changes,
   appended fields that old receivers ignore;
 - **doc** (patch): descriptions and units.
 The report fails when the new `interface.version` is not at least the required step above the old one.
+
+Fields are matched by position and layout, and their names tell a rename from a **move**. When the new name of a field
+was in the old version at another position, or its old name is now at another position, the bytes changed their meaning:
+both are breaking. This also holds across structs and between the header, the payload and the trailer of a frame, and
+for an appended field whose name left another place. A name that stayed at its old place does not count there: when two
+structs have an `x`, one of them can rename it. Two independent renames that happen to pass a name from one struct to
+another are reported as a move; a false alarm is preferred to a missed break.
 
 ## 12. Error model
 Codec calls return `Status` values (docs/contracts/runtime-error-codes.md). Validation messages produced by tools
