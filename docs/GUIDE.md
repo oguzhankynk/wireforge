@@ -63,7 +63,8 @@ Markdown summary. The repository has a GitHub action for it and a GitLab example
   or through MCP; `wireforge fmt` keeps one canonical layout so every way of editing gives minimal diffs.
 - **Profiles** select platform variants (`defines`, `if:` conditions); every tool works per profile.
 - **Versions:** `interface.version` follows semver; `wireforge compat old/ new/` (or the UI's Versions tab) tells
-  whether a change is breaking, compatible or documentation only.
+  whether a change is breaking, compatible or documentation only. The project `version` covers what has no interface
+  version: removed interfaces and messages outside every interface.
 - **Team server:** `wireforge serve --workspace projects/` (docs/SERVER.md, docs/UI.md).
 - **AI agents:** `wireforge mcp --workspace projects/` (docs/MCP.md).
 - **Wireshark:** `wireforge wireshark demo -o demo.lua` writes a Lua dissector plugin for every interface

@@ -235,9 +235,8 @@ interfaces:
     messages: [Reading]
 ```
 
-!!! warning "Add the interface first"
-    Versions are compared per interface. Before the project has an interface, `wireforge compat` prints nothing
-    and exits with 0, and `wireforge ci` reports "passed" with the note "No interface in common".
+Before the project has an interface, `wireforge compat` and `wireforge ci` compare the messages themselves and check the
+`version` at the top of the project file. With the interface, its own version counts.
 
 A renamed interface is recognised by its header, framing and message ids, and changes inside it are listed. If one of
 those changes with the name, the interface counts as removed and added, and both commands fail until the version of the

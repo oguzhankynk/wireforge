@@ -1,4 +1,5 @@
 import copy
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -660,3 +661,132 @@ def test_an_unknown_interface_is_an_error(tmp_path: Path) -> None:
     assert reports == []
     assert "no such interface in either version" in issues[0].message
     assert compat.main([str(old), str(new), "--interface", "mian"]) == 1
+
+
+LOOSE = "messages outside compared interfaces"
+WIDER: dict[str, Any] = {"set": ["messages", "Command", "fields", 0, "type"], "value": "u32"}
+
+
+def _without_interfaces() -> list[dict[str, Any]]:
+    return [{"del": ["interfaces"]}]
+
+
+@pytest.mark.parametrize(
+    ("patch", "required"),
+    [
+        (WIDER, "major"),
+        ({"set": ["messages", "Command", "id"], "value": 7}, "major"),
+        ({"set": ["defaults", "endian"], "value": "little"}, "major"),
+        ({"del": ["messages", "Command"]}, "major"),
+        ({"set": ["messages", "Command", "fields", 0, "default"], "value": 5}, "minor"),
+        ({"set": ["messages", "Command", "description"], "value": "Text."}, "patch"),
+        (
+            {"set": ["messages", "Ping"], "value": {"fields": [{"name": "a", "type": "u8"}]}},
+            "minor",
+        ),
+    ],
+)
+def test_messages_without_an_interface_follow_the_project_version(
+    tmp_path: Path, patch: dict[str, Any], required: str
+) -> None:
+    base = _without_interfaces()
+    reports = _reports(tmp_path, base, [*base, patch])
+    assert set(reports) == {LOOSE}
+    assert reports[LOOSE].required_bump == required
+    assert not reports[LOOSE].version_ok
+    lowest = compat.next_version("1.0.0", required)
+    assert f"to {lowest} or higher" in str(reports[LOOSE].advice)
+    assert compat.main([str(tmp_path / "old"), str(tmp_path / "new")]) == 1
+    step = {"major": "2.0.0", "minor": "1.1.0", "patch": "1.0.1"}[required]
+    (tmp_path / "next").mkdir()
+    raised = [*base, patch, {"set": ["version"], "value": step}]
+    assert _reports(tmp_path / "next", base, raised)[LOOSE].version_ok
+
+
+def test_unchanged_messages_without_an_interface_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base = _without_interfaces()
+    old, new = _write(tmp_path / "old", base), _write(tmp_path / "new", base)
+    assert compat.main([str(old), str(new)]) == 0
+    assert "0 change(s), requires none bump of the project version: OK" in capsys.readouterr().out
+
+
+def test_a_message_that_moves_into_a_new_interface_is_compared(tmp_path: Path) -> None:
+    reports = _reports(tmp_path, _without_interfaces(), [WIDER])
+    assert reports["main"].version_ok, "an added interface needs no step"
+    assert "field op: wire layout changed" in str(reports[LOOSE].changes[0])
+    assert not reports[LOOSE].version_ok
+
+
+def test_the_messages_of_a_removed_interface_are_listed(tmp_path: Path) -> None:
+    old: list[dict[str, Any]] = [{"set": ["interfaces", "fixed", "messages"], "value": ["Status"]}]
+    old += [{"set": ["interfaces", "fixed", "framing", "frame_size"], "value": 200}]
+    old += [{"set": ["interfaces", "main", "messages"], "value": ["Blob"]}]
+    gone = {"del": ["interfaces", "fixed"]}
+    status: dict[str, Any] = {
+        "set": ["messages", "Status", "fields", 5, "default"],
+        "value": "stop",
+    }
+    reports = _reports(tmp_path, old, [*old, gone])
+    assert reports[LOOSE].changes == [], "Command is in no interface and did not change"
+    (tmp_path / "next").mkdir()
+    reports = _reports(tmp_path / "next", old, [*old, gone, status])
+    assert [change.where for change in reports[LOOSE].changes] == ["message Status / field mode"]
+
+
+def test_a_message_in_a_compared_interface_is_not_reported_twice(tmp_path: Path) -> None:
+    assert LOOSE not in _reports(tmp_path, [], [WIDER, *_renamed(BASE, "main", "serial")])
+
+
+def test_a_project_without_a_version(tmp_path: Path) -> None:
+    base = [*_without_interfaces(), {"del": ["version"]}]
+    default = {"set": ["messages", "Command", "fields", 0, "default"], "value": 5}
+    assert _reports(tmp_path, base, [*base, default])[LOOSE].version_ok
+    (tmp_path / "next").mkdir()
+    report = _reports(tmp_path / "next", base, [*base, WIDER])[LOOSE]
+    assert not report.version_ok
+    assert report.summary().startswith(f"{LOOSE}: project version not set, 1 change(s)")
+    file = tmp_path / "next" / "new" / "project.yaml"
+    assert f"add a top-level `version` to {file}, for example 1.0.0" in str(report.advice)
+
+
+def test_a_project_with_nothing_to_compare_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    empty = [*_without_interfaces(), {"del": ["messages"]}, {"del": ["vectors"]}]
+    old, new = _write(tmp_path / "old", empty), _write(tmp_path / "new", empty)
+    assert compat.main([str(old), str(new)]) == 0
+    assert "nothing was compared" in capsys.readouterr().out
+    result = service.compatibility(old, new)
+    assert result.ok
+    assert "nothing was compared" in result.text
+
+
+def test_a_node_report_mentions_messages_it_does_not_check(tmp_path: Path) -> None:
+    source = HERE / "system_fixture"
+    for name in ("old", "new"):
+        shutil.copytree(source, tmp_path / name)
+        path = tmp_path / name / "messages" / "loose.yaml"
+        path.parent.mkdir(exist_ok=True)
+        kind = "u8" if name == "old" else "u16"
+        path.write_text(
+            "schema_version: 1\nmessages:\n  Loose:\n    fields:\n"
+            f"      - {{ name: a, type: {kind} }}\n",
+            encoding="utf-8",
+        )
+        root = tmp_path / name / "project.yaml"
+        yaml = YAML()
+        document = yaml.load(root.read_text("utf-8"))
+        document.setdefault("include", []).append("messages/loose.yaml")
+        with root.open("w", encoding="utf-8") as stream:
+            yaml.dump(document, stream)
+    result = service.compatibility(tmp_path / "old", tmp_path / "new", node="A")
+    assert result.issues == []
+    assert result.ok
+    assert result.text.startswith("affects A: no\n")
+    assert "not checked for A: 1 change(s) of messages outside" in result.text
+    system = service.compatibility(tmp_path / "old", tmp_path / "new")
+    assert not system.ok
+    assert system.data["messages"]["required_bump"] == "major"
+    assert system.text.splitlines()[-1] == "affected nodes: none"
