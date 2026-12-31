@@ -110,7 +110,13 @@ wf_status modbus_rtu_to_client_ExceptionResponse_default_raw(const modbus_rtu_to
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status modbus_rtu_to_client_dispatch_frame(const modbus_rtu_to_client_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: MB-RTU-002, MB-RTU-003, MB-RTU-004, MB-RTU-005;
+ * LLR-to_client.header.address.DEFAULT, LLR-to_client.header.address.RANGE,
+ * LLR-to_client.trailer.crc.CHECKSUM, LLR-to_client.FRAME_ENCODE, LLR-to_client.FRAME_MAX,
+ * LLR-to_client.DISPATCH, LLR-to_client.DISPATCH_UNKNOWN, LLR-to_client.RAW
+ */
 typedef struct modbus_rtu_to_client_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[modbus_rtu_to_client_RX_BUFFER_BYTES]; /**< Received bytes. */

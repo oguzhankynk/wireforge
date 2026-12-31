@@ -705,6 +705,53 @@ def message_test_source(
 # --- golden_test.cpp ---------------------------------------------------------------------------
 
 
+class _CVerifier(Verifier):
+    """The requirements a test verifies in the C code of a unit.
+
+    A unit has an encoder only for the messages it sends and callbacks only for those it receives,
+    so a test that cannot run an encoder or reach a callback does not verify their requirements.
+    """
+
+    def _without(
+        self, interface: Interface, keys: tuple[str, ...], ways: set[str]
+    ) -> tuple[str, ...]:
+        absent: set[str] = set()
+        if not ways & {"send", "both"}:
+            absent.add(f"{interface.name}.FRAME_ENCODE")
+        if not ways & {"receive", "both"}:
+            absent |= {f"{interface.name}.DISPATCH", f"{interface.name}.RAW"}
+        return tuple(key for key in keys if key not in absent)
+
+    def golden(self, vector: dict[str, Any]) -> tuple[str, ...]:
+        """Golden vector: encoded only when the message is sent, dispatched when received."""
+        interface = self.project.interfaces[vector["interface"]]
+        way = message_way(self.project, interface.name, vector["message"])
+        return self._without(interface, super().golden(vector), {way})
+
+    def interface_test(
+        self,
+        interface: Interface,
+        test: str,
+        *,
+        corrupt_status: str = OK,
+        decode_keys: tuple[str, ...] = (),
+    ) -> tuple[str, ...]:
+        """Map a test of the `Interface_<I>` suite."""
+        keys = super().interface_test(
+            interface, test, corrupt_status=corrupt_status, decode_keys=decode_keys
+        )
+        if interface.framing.kind == "none":
+            # The receiver neither takes a length from the frame nor looks for a sync value.
+            absent = {f"{interface.name}.FRAME_LENGTH", f"{interface.name}.FRAME_SYNC"}
+            keys = tuple(key for key in keys if key not in absent)
+        ways: set[str] = set(entry_directions(self.project, interface).values())
+        if test == "NotForThisUnit" and ways & {"receive", "both"}:
+            ways = {"receive"}  # it gives the unit ready frames and calls no encoder
+        elif test == "NotForThisUnit":
+            ways = set()
+        return self._without(interface, keys, ways)
+
+
 def _golden_frame(
     project: Project, vector: dict[str, Any], interface: Interface, message: Struct
 ) -> list[str]:
@@ -778,7 +825,7 @@ def golden_test_source(project: Project, vectors: list[dict[str, Any]]) -> str:
     """Every golden vector must round-trip through serialize and deserialize."""
     out = Writer()
     assignments = Assignments(project)
-    verifier = Verifier(project)
+    verifier = _CVerifier(project)
     _header(out, project, local=("handlers.hpp",))
     for vector in vectors:
         _open_profile(out, vector["profile"])
@@ -1110,7 +1157,7 @@ class _InterfaceTests:
         self.project = project
         self.out = Writer()
         self.layouts = _layouts(layout)
-        self.verifier = Verifier(project)
+        self.verifier = _CVerifier(project)
         self.names = CNames(project)
         self.points = Points("interface_test.cpp")
         self.profile_name: str | None = None
@@ -1558,7 +1605,8 @@ class _InterfaceTests:
             suite,
             "RejectsUnknownMessageId",
             lines.lines,
-            self.requirements(cases, "RejectsUnknownMessageId"),
+            self.verifier.shown(self.verifier.keep(f"{interface.name}.DISPATCH_UNKNOWN"))
+            + self.requirements(cases, "RejectsUnknownMessageId"),
         )
 
     def not_for_this_unit(self, cases: InterfaceCases, suite: str, *, framed: bool) -> None:

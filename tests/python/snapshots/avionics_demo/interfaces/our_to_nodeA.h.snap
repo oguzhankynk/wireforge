@@ -78,7 +78,14 @@ wf_status demo_avionics_our_to_nodeA_NavSolution_default_raw(const demo_avionics
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status demo_avionics_our_to_nodeA_dispatch_frame(const demo_avionics_our_to_nodeA_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: HLR-LNK-001, HLR-NAV-001; LLR-our_to_nodeA.header.sync.CONST,
+ * LLR-our_to_nodeA.header.protoVersion.CONST, LLR-our_to_nodeA.trailer.crc.CHECKSUM,
+ * LLR-our_to_nodeA.FRAME_ENCODE, LLR-our_to_nodeA.FRAME_SYNC, LLR-our_to_nodeA.FRAME_LENGTH,
+ * LLR-our_to_nodeA.FRAME_RESYNC, LLR-our_to_nodeA.FRAME_MAX, LLR-our_to_nodeA.DISPATCH,
+ * LLR-our_to_nodeA.DISPATCH_UNKNOWN, LLR-our_to_nodeA.RAW
+ */
 typedef struct demo_avionics_our_to_nodeA_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[demo_avionics_our_to_nodeA_RX_BUFFER_BYTES]; /**< Received bytes. */

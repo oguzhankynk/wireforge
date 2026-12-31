@@ -8,10 +8,16 @@
 | `icd_<project>.md` | Layout per profile: offsets, sizes, bit positions, frame sizes, link RAM. |
 | `hashes.txt` | Model hash (sha256 of the definition content) of every project; the same hash is in the banner of every generated file, so generated code is tied to the exact model. |
 
-Generated code carries the trace inline as well: each struct is documented with `Defined in <file>:<line> (<JSON
-pointer>)` and each member with its `file:line`. In a project with a `requirements` catalog, every struct, enum,
-checksum and interface also lists `Requirements: <HLR ids>; <LLR ids>`, and every generated test records the LLR ids it
-verifies (`RecordProperty("requirements", ...)`, docs/SCHEMA_SPEC.md section 17).
+Generated code, C++ and C, carries the trace inline as well: each struct is documented with `Defined in <file>:<line>
+(<JSON pointer>)` and each member with its `file:line`. In a project with a `requirements` catalog, every struct, enum,
+checksum and interface also lists `Requirements: <HLR ids>; <LLR ids>` (in C the interface is the `_link` struct of its
+header), and the generated tests record the LLR ids they verify (`RecordProperty("requirements", ...)`,
+docs/SCHEMA_SPEC.md section 17).
+
+The files above and `wireforge trace` and `wireforge docs` name the C++ code by default. With `--language c` they name
+the symbols and lines of `model.h`, `model.c` and the interface files, and the generated tests of the C code; for a unit
+with its own `language` (`--node`) they follow that. The limits for C are in docs/LIFECYCLE.md ("C99 code"): the results
+of a C test run cannot be read, and the C tests do not run the requirement vectors.
 
 In `no_heap.md`, a header's object holds only what the header defines outside templates and uncalled inline functions,
 so it shows that the header is clean; the self-tests instantiate the code, and the check fails when a message of an

@@ -27,9 +27,11 @@ from wireforge import (
     generate,
     golden,
     layout,
+    lifecycle_c,
     lifecycle_results,
     lifecycle_rules,
     llr,
+    nodes,
     resources,
     runtime_reqs,
     test_cases,
@@ -39,10 +41,11 @@ from wireforge import (
     versioning,
 )
 from wireforge import results as test_results
+from wireforge.c_tests import status_constant
 from wireforge.test_cases import OK
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from wireforge import findings as rule_findings_module
     from wireforge.codec import ChecksumPlugin
@@ -135,6 +138,15 @@ STATUS_KINDS = (
     ("InvalidLength", ("FRAME_LENGTH", "FRAME_MAX")),
     ("UnknownMessageId", ("DISPATCH_UNKNOWN",)),
 )
+# Procedure and expected result of a golden test; `@` is the number of bytes of the frame.
+GOLDEN = (
+    (
+        "Serialize the golden value, compare payload and frame with the golden bytes, "
+        "loop the frame back through Link and Endpoint."
+    ),
+    "encodes to the golden frame (@ bytes) and is delivered unchanged",
+)
+DEFAULTS_PROCEDURE = "Validate and serialize a default-constructed value."
 LIMITS = (
     "These documents are evidence for the applicant's own process, not a certification. The code "
     "generator is not qualified; the generated code is verified like hand-written code and the "
@@ -220,6 +232,7 @@ class DocsContext:
     rule_findings: tuple[rule_findings_module.RuleFinding, ...] = ()
     rules_provided: bool = False
     outside_scope: int = 0
+    language: str = "cpp"  # of the generated code the documents describe: cpp or c
 
 
 NoteKey = tuple[str | None, str, str]  # profile, suite, test name
@@ -426,29 +439,36 @@ def _hlr_users(ctx: DocsContext) -> dict[str, list[str]]:
 # --- context --------------------------------------------------------------------------------------
 
 
-def _notes(project: Project, plugins: dict[str, ChecksumPlugin] | None) -> dict[NoteKey, _Note]:
+def _notes(
+    project: Project, plugins: dict[str, ChecksumPlugin] | None, language: str
+) -> dict[NoteKey, _Note]:
     """Return procedure and expected result per (profile, suite, name) from the reference cases."""
     notes: dict[NoteKey, _Note] = {}
+    spelled = _status_spelling(language)
     for profile in test_cases.cases(project, plugins):
         for cases in profile.messages:
             name = cases.message.name
             default = cases.default_encoded
-            size = f"encodes to {len(default)} bytes" if isinstance(default, bytes) else default
+            size = (
+                f"encodes to {len(default)} bytes"
+                if isinstance(default, bytes)
+                else spelled(default)
+            )
             notes[profile.profile, name, "Defaults"] = _Note(
-                "Validate and serialize a default-constructed value.",
-                f"validate {cases.default_validated}; {size}",
+                lifecycle_c.DEFAULTS_PROCEDURE if language == "c" else DEFAULTS_PROCEDURE,
+                f"validate {spelled(cases.default_validated)}; {size}",
                 cases.default_validated != OK,
             )
             for case in cases.encodes:
                 key = (profile.profile, name, _identifier(case.name))
-                notes.setdefault(key, _encode_note(case))
+                notes.setdefault(key, _encode_note(case, spelled))
             for decode in cases.decodes:
                 key = (profile.profile, name, f"Decode_{decode.name}")
                 notes.setdefault(
                     key,
                     _Note(
                         _decode_procedure(decode.name),
-                        f"deserialize returns {decode.status}",
+                        f"deserialize returns {spelled(decode.status)}",
                         robust=True,
                     ),
                 )
@@ -456,11 +476,12 @@ def _notes(project: Project, plugins: dict[str, ChecksumPlugin] | None) -> dict[
     for vector in golden.vectors(project, plugins):
         name = _identifier(f"{vector['interface']}_{vector['message']}_{vector['sample']}")
         frame = len(bytes.fromhex(vector["frame"]))
-        notes[vector["profile"], "Golden", name] = _Note(
-            "Serialize the golden value, compare payload and frame with the golden bytes, "
-            "loop the frame back through Link and Endpoint.",
-            f"encodes to the golden frame ({frame} bytes) and is delivered unchanged",
-        )
+        procedure, expected = GOLDEN
+        if language == "c":
+            way = nodes.message_way(project, vector["interface"], vector["message"])
+            procedure, expected = lifecycle_c.GOLDEN[way]
+        note = _Note(procedure, expected.replace("@", str(frame)))
+        notes[vector["profile"], "Golden", name] = note
     return notes
 
 
@@ -486,15 +507,20 @@ def _identifier(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "_", text)
 
 
-def _encode_note(case: test_cases.EncodeCase) -> _Note:
+def _status_spelling(language: str) -> Callable[[str], str]:
+    """Return the function that writes a status name as the language spells it."""
+    return status_constant if language == "c" else str
+
+
+def _encode_note(case: test_cases.EncodeCase, spelled: Callable[[str], str]) -> _Note:
     edit = case.edit
     value = "empty" if edit.value is test_cases.CLEAR else repr(edit.value)
     procedure = f"Set `{edit.target}` of the pattern value to {value}, call validate and serialize."
     if isinstance(case.encoded, bytes):
         result = f"encodes to {len(case.encoded)} bytes"
     else:
-        result = f"serialize fails with {case.encoded}"
-    return _Note(procedure, f"validate {case.validated}; {result}", case.validated != OK)
+        result = f"serialize fails with {spelled(case.encoded)}"
+    return _Note(procedure, f"validate {spelled(case.validated)}; {result}", case.validated != OK)
 
 
 def _decode_procedure(name: str) -> str:
@@ -506,26 +532,49 @@ def _decode_procedure(name: str) -> str:
     return f"Deserialize the pattern payload with byte {index} changed ({change})."
 
 
+def _c_test_note(item: trace.ParsedTest) -> _Note | None:
+    """Return the note of a test of generated C that differs from the C++ one."""
+    if item.suite.startswith("Interface_"):
+        if item.name.startswith("RawDecodeErrorOf"):
+            return _Note(*lifecycle_c.RAW_DECODE_ERROR, robust=True)
+        texts = lifecycle_c.INTERFACE_TESTS.get(item.name)
+        robust = item.name in (*ROBUST_INTERFACE_TESTS, *lifecycle_c.ROBUST_INTERFACE_TESTS)
+        return None if texts is None else _Note(*texts, robust=robust)
+    if item.name in lifecycle_c.MESSAGE_TESTS:
+        robust = item.name == "SerializeNeedsRoom"
+        return _Note(*lifecycle_c.MESSAGE_TESTS[item.name], robust=robust)
+    if item.suite == "Checksum":
+        return _Note(*lifecycle_c.CHECKSUM_TEST)
+    if item.name.startswith("Physical_"):
+        return _Note(*lifecycle_c.PHYSICAL_TEST)
+    return None
+
+
 def _tests(
-    project: Project, parsed: list[trace.ParsedTest], notes: dict[NoteKey, _Note]
+    project: Project,
+    parsed: list[trace.ParsedTest],
+    notes: dict[NoteKey, _Note],
+    language: str,
 ) -> tuple[TestEntry, ...]:
     names: list[str | None] = [*project.profiles] or [None]
     by_profile = dict(zip(names, test_project.executables(project, "tests"), strict=True))
-    entries = []
+    entries: list[TestEntry] = []
     for item in parsed:
-        note = _test_note(item, notes)
-        entries.append(
+        note = (_c_test_note(item) if language == "c" else None) or _test_note(item, notes)
+        # A test outside the profile blocks is in the executable of every profile.
+        entries += [
             TestEntry(
                 item.id,
-                by_profile[item.profile],
-                item.profile,
+                by_profile[profile],
+                profile,
                 "robustness" if note.robust else "normal",
                 note.oracle,
                 item.ids,
                 note.procedure,
                 note.expected,
             )
-        )
+            for profile in ([item.profile] if item.profile in by_profile else names)
+        ]
     return tuple(sorted(entries, key=lambda entry: (entry.profile or "", entry.id)))
 
 
@@ -552,11 +601,17 @@ def _test_note(item: trace.ParsedTest, notes: dict[NoteKey, _Note]) -> _Note:
 
 
 def context(
-    project: Project, content_hash: str, plugins: dict[str, ChecksumPlugin] | None = None
+    project: Project,
+    content_hash: str,
+    plugins: dict[str, ChecksumPlugin] | None = None,
+    language: str = "cpp",
 ) -> DocsContext:
-    """Gather what the documents of a valid project are made of (without test results)."""
-    traced = trace.report(project, content_hash, plugins)
-    parsed = trace.parse_tests(trace.render_test_sources(project, plugins))
+    """Gather what the documents of a valid project are made of (without test results).
+
+    `language` is that of the generated code and tests they describe: `cpp` or `c`.
+    """
+    traced = trace.report(project, content_hash, plugins, language)
+    parsed = trace.parse_tests(trace.render_test_sources(project, plugins, language))
     root = Path(project.source.file).parent
     files = []
     for name in project.files:
@@ -568,10 +623,11 @@ def context(
         tuple(llr.derive(project)),
         tuple(traced.llrs),
         tuple(traced.rows),
-        _tests(project, parsed, _notes(project, plugins)),
+        _tests(project, parsed, _notes(project, plugins, language), language),
         layout.analyze(project),
-        tuple(sorted(generate.render(project, content_hash))),
+        tuple(sorted(generate.render(project, content_hash, language))),
         tuple(sorted(files)),
+        language=language,
     )
 
 
@@ -597,6 +653,23 @@ def _requirement_findings(ctx: DocsContext) -> list[StrictFinding]:
     return findings
 
 
+def _vector_findings(ctx: DocsContext) -> list[StrictFinding]:
+    """DS-10: requirements whose vectors no generated test runs (the C test project has none)."""
+    if ctx.language != "c":
+        return []
+    project = ctx.project
+    vectored = {rid for vector in project.vectors.values() for rid in vector.reqs}
+    return [
+        StrictFinding(
+            "DS-10",
+            f"the generated C tests do not run the vectors of {rid}",
+            f"/requirements/{rid}",
+        )
+        for rid, requirement in project.requirements.items()
+        if requirement.verification == "test" and rid in vectored
+    ]
+
+
 def _number_findings(ctx: DocsContext) -> list[StrictFinding]:
     """DS-8: with a lock file, a requirement that has no number yet."""
     ids = ctx.project.llr_ids
@@ -609,8 +682,17 @@ def _number_findings(ctx: DocsContext) -> list[StrictFinding]:
     ]
 
 
+def _untested(row: trace.LlrRow) -> bool:
+    """Whether a requirement lacks a test; one the unit has no code for does not need any."""
+    return (
+        not row.tests
+        and not (row.runtime_verified and row.realized_by)
+        and row.generated != trace.NOT_GENERATED
+    )
+
+
 def strict_findings(ctx: DocsContext) -> list[StrictFinding]:
-    """List what a strict review rejects (rules DS-1 to DS-8)."""
+    """List what a strict review rejects (rules DS-1 to DS-10)."""
     project = ctx.project
     if not project.requirements:
         return [StrictFinding("DS-1", "the project defines no requirements")]
@@ -626,9 +708,10 @@ def strict_findings(ctx: DocsContext) -> list[StrictFinding]:
     findings += [
         StrictFinding("DS-3", f"{row.id} has no test", row.element)
         for row in ctx.llr_rows
-        if not row.tests and not (row.runtime_verified and row.realized_by)
+        if _untested(row)
     ]
     findings += _requirement_findings(ctx)
+    findings += _vector_findings(ctx)
     findings += _number_findings(ctx)
     findings += [
         StrictFinding(rule, text, pointer)
@@ -667,18 +750,33 @@ DOCUMENTS = (
 )
 
 
+def _code_gaps(ctx: DocsContext) -> dict[str, list[str]]:
+    """Return the requirements that generated C does not (or not fully) carry out, by cause.
+
+    A test may be recorded for them all the same, so the strict rules do not report them.
+    """
+    if ctx.language != "c":
+        return {}
+    rows = ctx.llr_rows
+    return {
+        "not generated for this unit": [
+            row.id for row in rows if row.generated == trace.NOT_GENERATED
+        ],
+        "without code that implements them": [row.id for row in rows if not row.generated],
+        "carried out only in part": trace.in_part(rows),
+    }
+
+
 def summary(ctx: DocsContext) -> dict[str, int]:
     """Count requirements, tests and gaps for the index and the service result."""
+    gaps = {f"low-level requirements {cause}": len(ids) for cause, ids in _code_gaps(ctx).items()}
     return {
         "high-level requirements": len(ctx.project.requirements),
         "low-level requirements": len(ctx.llrs),
         "derived low-level requirements": sum(item.derived for item in ctx.llrs),
         "tests": len(ctx.tests),
-        "low-level requirements without a test": sum(
-            1
-            for row in ctx.llr_rows
-            if not row.tests and not (row.runtime_verified and row.realized_by)
-        ),
+        "low-level requirements without a test": sum(1 for row in ctx.llr_rows if _untested(row)),
+        **gaps,
     }
 
 
@@ -718,6 +816,8 @@ def _index(ctx: DocsContext, findings: list[StrictFinding]) -> str:
         rules["DS-8"] = "low-level requirement without a number in llr_ids.lock"
     if ctx.rules_provided:
         rules["DS-9"] = "coding-rule finding without a deviation"
+    if ctx.language == "c":
+        rules["DS-10"] = "requirement whose vectors no generated test runs"
     rows = []
     for rule, text in rules.items():
         count = sum(1 for item in findings if item.rule == rule)
@@ -770,13 +870,17 @@ def _requirements(ctx: DocsContext) -> tuple[str, str]:
     low_headers = ("ID", "Kind", "Text", "Element", "Parents", "Derived", "Runtime", "Model source")
     lines += _table(low_headers, low)
     runtime = runtime_reqs.version(resources.runtime_include())
-    lines += [
-        "",
-        (
-            "The Runtime column names the requirements of the runtime library "
-            f"(runtime/requirements.yaml, runtime version {runtime}) that realize the requirement."
-        ),
-    ]
+    if ctx.language == "c":
+        lines += ["", lifecycle_c.REQUIREMENT_NAMES, "", lifecycle_c.RUNTIME_NOTE]
+    else:
+        lines += [
+            "",
+            (
+                "The Runtime column names the requirements of the runtime library "
+                f"(runtime/requirements.yaml, runtime version {runtime}) that realize the "
+                "requirement."
+            ),
+        ]
     derived = [row for row in ctx.llr_rows if row.derived]
     lines += ["", "## Derived requirements", ""]
     if project.requirements:
@@ -821,10 +925,14 @@ FIELD_HEADERS = ("Field", "Type", "Offset", "Size", "Range", "Default")
 def _design(ctx: DocsContext) -> str:
     project = ctx.project
     lines = _preamble(ctx, "Design")
-    lines += ["## Overview", "", OVERVIEW, "", "## Generated files", ""]
-    lines += _table(
-        ("File", "Responsibility"), [(name, _file_role(name)) for name in ctx.generated_files]
-    )
+    in_c = ctx.language == "c"
+    overview = lifecycle_c.OVERVIEW if in_c else OVERVIEW
+    lines += ["## Overview", "", overview, "", "## Generated files", ""]
+    roles = [
+        (name, lifecycle_c.file_role(ctx, name) if in_c else _file_role(name))
+        for name in ctx.generated_files
+    ]
+    lines += _table(("File", "Responsibility"), roles)
     lines += ["", "## Interfaces", ""]
     for interface in sorted(project.interfaces.values(), key=lambda item: item.name):
         lines += [f"### Interface {interface.name}", "", _anchor(f"interface-{interface.name}")]
@@ -872,8 +980,9 @@ def _design(ctx: DocsContext) -> str:
     ):
         lines += _struct_section(ctx, item)
     lines += ["## Error handling", ""]
+    spelled = _status_spelling(ctx.language)
     statuses = [
-        (f"`{status}`", ", ".join(kinds), sum(row.kind in kinds for row in ctx.llr_rows))
+        (f"`{spelled(status)}`", ", ".join(kinds), sum(row.kind in kinds for row in ctx.llr_rows))
         for status, kinds in STATUS_KINDS
     ]
     lines += [*_table(("Status", "Requirement kinds", "Requirements"), statuses), ""]
@@ -954,7 +1063,9 @@ def _coupling(ctx: DocsContext) -> str:
         verified = _Verified(interface.name, tests)
 
         rows: list[Sequence[object]] = []
-        if interface.direction in {"rx", "both"}:
+        if ctx.language == "c":
+            rows = lifecycle_c.data_coupling(ctx, interface, verified)
+        elif interface.direction in {"rx", "both"}:
             rows += [
                 (
                     "Transport (user)",
@@ -985,7 +1096,7 @@ def _coupling(ctx: DocsContext) -> str:
                     verified("DeliversRawBytesWithoutDecoding", "RawCanForwardToDecoder"),
                 ),
             ]
-        if interface.direction in {"tx", "both"}:
+        if ctx.language != "c" and interface.direction in {"tx", "both"}:
             rows += [
                 (
                     "User",
@@ -1004,6 +1115,8 @@ def _coupling(ctx: DocsContext) -> str:
             ]
         lines += [*_table(("Producer", "Consumer", "Data", "Mechanism", "Verified by"), rows), ""]
     lines += ["## Control coupling", ""]
+    if ctx.language == "c":
+        return "\n".join([*lines, *lifecycle_c.control_coupling(ctx)])
     lines += [
         (
             "Receiving: `Link::poll()` calls `Transport::receive`, which feeds "
@@ -1075,7 +1188,8 @@ def _traceability(ctx: DocsContext) -> tuple[str, str]:
         tests = {test for row in low for test in row.tests}
         tests |= {entry.id for entry in ctx.tests if rid in entry.verifies}
         elements = ", ".join(f"`{item}`" for item in users.get(rid, [])) or "-"
-        generated = sorted({row.generated for row in low if row.generated})
+        places = {place for row in low for place in row.places}
+        generated = [*sorted(places), *trace.in_part(low)]
         rows.append(
             (
                 _link(rid),
@@ -1106,7 +1220,13 @@ def _traceability(ctx: DocsContext) -> tuple[str, str]:
     lines += ["", "## Requirements without model elements", ""]
     lines += [f"- {item.message}" for item in findings if item.rule == "DS-4"] or ["none"]
     lines += ["", "## Gaps", ""]
-    lines += [f"- {item.rule}: {item.message}" for item in findings] or ["none"]
+    gaps = [f"- {item.rule}: {item.message}" for item in findings]
+    gaps += [
+        f"- low-level requirements {cause}: {', '.join(ids)}"
+        for cause, ids in _code_gaps(ctx).items()
+        if ids
+    ]
+    lines += gaps or ["none"]
     csv_rows = [
         (
             row.id,
@@ -1149,15 +1269,20 @@ def _environment(ctx: DocsContext) -> str:
 
 def _code_standard(ctx: DocsContext) -> str:
     lines = _preamble(ctx, "Code standard")
-    lines += ["## Rules", "", *[f"- {rule}" for rule in CODE_RULES], "", "## Evidence", ""]
-    lines += [*_table(("Evidence", "Shows"), CODE_EVIDENCE), ""]
+    in_c = ctx.language == "c"
+    rules: Sequence[str] = lifecycle_c.CODE_RULES if in_c else CODE_RULES
+    evidence: Sequence[tuple[str, str]] = lifecycle_c.CODE_EVIDENCE if in_c else CODE_EVIDENCE
+    lines += ["## Rules", "", *[f"- {rule}" for rule in rules], "", "## Evidence", ""]
+    lines += [*_table(("Evidence", "Shows"), evidence), ""]
     lines += lifecycle_rules.section(ctx)
     return "\n".join(lines)
 
 
-def _names_sources(model: str) -> bool:
+def _names_sources(model: str, language: str) -> bool:
     """Whether every struct of the generated model header says where it was defined."""
-    return model.count("\nstruct ") == model.count("/// Defined in ")
+    structs = model.count("\nstruct ") if language == "cpp" else model.count("\ntypedef struct ")
+    mark = "/// Defined in " if language == "cpp" else "\n * Defined in "
+    return structs == model.count(mark)
 
 
 def _checklists(ctx: DocsContext) -> str:
@@ -1168,14 +1293,29 @@ def _checklists(ctx: DocsContext) -> str:
         return f"- [auto: {'PASS' if ok else 'FAIL'}] {text}"
 
     def human(section: str) -> list[str]:
-        return [f"- [ ] reviewer: {text}" for text in CHECKLIST_HUMAN[section]]
+        texts = CHECKLIST_HUMAN[section]
+        if ctx.language == "c" and section == "code":
+            texts = lifecycle_c.REVIEW_CODE
+        return [f"- [ ] reviewer: {text}" for text in texts]
 
     def clean(rule: str) -> bool:
         return not any(item.rule == rule for item in findings)
 
-    sources = generate.render(project, ctx.content_hash)
+    sources = generate.render(project, ctx.content_hash, ctx.language)
+    model = f"{project.name}/{'model.h' if ctx.language == 'c' else 'model.hpp'}"
     laid_out = {m.name for p in ctx.layout.profiles for m in p.messages}
     robust_by = {entry.id.split(".")[0] for entry in ctx.tests if entry.kind == "robustness"}
+    # Tests that a unit refuses the frames of an interface it only sends on have no requirement.
+    deaf = {
+        f"Interface_{row.element.split('/')[2]}"
+        for row in ctx.llr_rows
+        if row.kind == "DISPATCH" and row.generated == trace.NOT_GENERATED
+    }
+    absent = sum(row.generated == trace.NOT_GENERATED for row in ctx.llr_rows)
+    exempt = f" ({absent} not generated for this unit)" if absent else ""
+    # Without a requirements catalog only DS-1 is reported, whatever has no test.
+    tested = clean("DS-3") and not (ctx.language == "c" and any(map(_untested, ctx.llr_rows)))
+    refused = " (except that a unit refuses frames where it only sends)" if deaf else ""
     lines = _preamble(ctx, "Review checklists")
     lines += ["## High-level requirements", ""]
     lines += [
@@ -1188,7 +1328,7 @@ def _checklists(ctx: DocsContext) -> str:
         "",
         "## Low-level requirements",
         "",
-        auto("every low-level requirement has a test", ok=clean("DS-3")),
+        auto("every low-level requirement has a test" + exempt, ok=tested),
         auto(
             f"derived low-level requirements listed ({sum(i.derived for i in ctx.llrs)})", ok=True
         ),
@@ -1215,15 +1355,15 @@ def _checklists(ctx: DocsContext) -> str:
         ),
         auto(
             "every generated struct names its model source",
-            ok=_names_sources(sources[f"{project.name}/model.hpp"]),
+            ok=_names_sources(sources[model], ctx.language),
         ),
         *human("code"),
         "",
         "## Tests",
         "",
         auto(
-            "every generated test records the requirements it verifies",
-            ok=all(e.verifies for e in ctx.tests),
+            "every generated test records the requirements it verifies" + refused,
+            ok=all(e.verifies or e.id.split(".")[0] in deaf for e in ctx.tests),
         ),
         auto("every message has a robustness test", ok=set(project.messages) <= robust_by),
         *human("tests"),

@@ -243,14 +243,20 @@ def read_coverage(path: Path) -> tuple[FileCoverage, ...]:
     return tuple(sorted(files, key=lambda item: item.file))
 
 
-def normalize_header(path: str) -> str | None:
-    """Return the project- or runtime-relative name of a header, None for other files."""
+def normalize_header(path: str, language: str = "cpp") -> str | None:
+    """Return the project- or runtime-relative name of a header, None for other files.
+
+    With `language` `c` the files are those of the C code: its headers and sources.
+    """
+    suffixes = (".h", ".c") if language == "c" else (".hpp",)
+    if not path.endswith(suffixes):
+        return None
     parts = Path(path).as_posix().split("/")
-    if "interfaces" in parts and parts[-1].endswith(".hpp"):
+    if "interfaces" in parts:
         return "/".join(parts[parts.index("interfaces") - 1 :])
-    if parts[-1] == "model.hpp" and len(parts) > 1:
+    if parts[-1].rpartition(".")[0] == "model" and len(parts) > 1:
         return "/".join(parts[-2:])
-    if "wireforge" in parts and parts[-1].endswith(".hpp"):
+    if "wireforge" in parts:
         return "/".join(parts[len(parts) - 1 - parts[::-1].index("wireforge") :])
     return None
 

@@ -40,7 +40,10 @@ typedef char demo_avionics_constant_APP_MAX_FRAME_BYTES[((int64_t)(APP_MAX_FRAME
 typedef char demo_avionics_constant_APP_MAX_FRAME_BYTES[((int64_t)(APP_MAX_FRAME_BYTES) == INT64_C(128)) ? 1 : -1]; /* APP_MAX_FRAME_BYTES differs from the value in the WireForge model */
 #endif
 
-/** Enumeration NavMode. */
+/**
+ * Enumeration NavMode.
+ * Requirements: LLR-NavMode.VALUES
+ */
 typedef uint8_t demo_avionics_NavMode;
 #define demo_avionics_NavMode_init ((demo_avionics_NavMode)(0U))
 #define demo_avionics_NavMode_align ((demo_avionics_NavMode)(1U))
@@ -51,10 +54,15 @@ typedef uint8_t demo_avionics_NavMode;
 /** true when @p value is a member of NavMode. */
 bool demo_avionics_NavMode_is_valid(demo_avionics_NavMode value);
 
-/** Bit group, 8 bits total. */
+/**
+ * Bit group, 8 bits total.
+ * Defined in types/common.yaml:8 (/types/NavFlags).
+ * Requirements: LLR-NavFlags.LAYOUT, LLR-NavFlags.valid.DEFAULT, LLR-NavFlags.mode.DEFAULT,
+ * LLR-NavFlags.mode.ENUM
+ */
 typedef struct demo_avionics_NavFlags {
-    bool valid; /**< valid */
-    demo_avionics_NavMode mode; /**< mode */
+    bool valid; /**< valid (types/common.yaml:11) */
+    demo_avionics_NavMode mode; /**< mode (types/common.yaml:12) */
 } demo_avionics_NavFlags;
 
 /** Smallest encoded size of NavFlags in bytes. */
@@ -65,13 +73,17 @@ typedef struct demo_avionics_NavFlags {
 
 /** Sets @p value to the defaults of NavFlags. */
 void demo_avionics_NavFlags_init(demo_avionics_NavFlags *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_avionics_NavFlags_validate(const demo_avionics_NavFlags *value);
 
-/** Type TrackRef. */
+/**
+ * Type TrackRef.
+ * Defined in types/common.yaml:14 (/types/TrackRef).
+ * Requirements: LLR-TrackRef.LAYOUT, LLR-TrackRef.quality.DEFAULT, LLR-TrackRef.quality.RANGE
+ */
 typedef struct demo_avionics_TrackRef {
-    uint16_t id; /**< id */
-    uint8_t quality; /**< quality */
+    uint16_t id; /**< id (types/common.yaml:16) */
+    uint8_t quality; /**< quality (types/common.yaml:17) */
 } demo_avionics_TrackRef;
 
 /** Smallest encoded size of TrackRef in bytes. */
@@ -82,24 +94,32 @@ typedef struct demo_avionics_TrackRef {
 
 /** Sets @p value to the defaults of TrackRef. */
 void demo_avionics_TrackRef_init(demo_avionics_TrackRef *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_avionics_TrackRef_validate(const demo_avionics_TrackRef *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_avionics_TrackRef_encode(const demo_avionics_TrackRef *value, struct wf_encoder *encoder);
 /** Reads @p value from @p decoder. */
 void demo_avionics_TrackRef_decode(demo_avionics_TrackRef *value, struct wf_decoder *decoder);
 
-/** Position solution sent to nodeA. */
+/**
+ * Position solution sent to nodeA.
+ * Defined in messages/nav.yaml:3 (/messages/NavSolution).
+ * Requirements: HLR-NAV-001, HLR-NAV-002; LLR-NavSolution.LAYOUT, LLR-NavSolution.SIZE,
+ * LLR-NavSolution.TRUNCATED, LLR-NavSolution.TRAILING, LLR-NavSolution.alt.RANGE,
+ * LLR-NavSolution.alt.COUNT, LLR-NavSolution.lat.DEFAULT, LLR-NavSolution.lat.RANGE,
+ * LLR-NavSolution.lon.DEFAULT, LLR-NavSolution.lon.RANGE, LLR-NavSolution.trackCount.RANGE,
+ * LLR-NavSolution.tracks.COUNT, LLR-NavSolution.ratio.DEFAULT, LLR-NavSolution.ratio.RANGE
+ */
 typedef struct demo_avionics_NavSolution {
-    demo_avionics_NavFlags flags; /**< flags */
-    int16_t alt[1U]; size_t alt_count; /**< alt [m] */
-    double lat; /**< lat [deg] */
-    double lon; /**< lon [deg] */
-    demo_avionics_TrackRef tracks[((size_t)(((int64_t)(demo_avionics_MAX_TRACKS))))]; size_t tracks_count; /**< tracks */
+    demo_avionics_NavFlags flags; /**< flags (messages/nav.yaml:9) */
+    int16_t alt[1U]; size_t alt_count; /**< alt [m] (messages/nav.yaml:11) */
+    double lat; /**< lat [deg] (messages/nav.yaml:17) */
+    double lon; /**< lon [deg] (messages/nav.yaml:18) */
+    demo_avionics_TrackRef tracks[((size_t)(((int64_t)(demo_avionics_MAX_TRACKS))))]; size_t tracks_count; /**< tracks (messages/nav.yaml:20) */
 #if defined(PLATFORM_B)
-    uint8_t extra; /**< extra */
+    uint8_t extra; /**< extra (messages/nav.yaml:23) */
 #endif
-    float ratio; /**< ratio */
+    float ratio; /**< ratio (messages/nav.yaml:24) */
 } demo_avionics_NavSolution;
 
 /** Smallest encoded size of NavSolution in bytes. */
@@ -134,7 +154,7 @@ typedef struct demo_avionics_NavSolution {
 
 /** Sets @p value to the defaults of NavSolution. */
 void demo_avionics_NavSolution_init(demo_avionics_NavSolution *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_avionics_NavSolution_validate(const demo_avionics_NavSolution *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_avionics_NavSolution_encode(const demo_avionics_NavSolution *value, struct wf_encoder *encoder);
@@ -151,11 +171,16 @@ wf_status demo_avionics_NavSolution_deserialize(const uint8_t *payload, size_t s
 /** The same with an explicit encoding. */
 wf_status demo_avionics_NavSolution_deserialize_with(const uint8_t *payload, size_t size, demo_avionics_NavSolution *value, const struct wf_encoding *encoding);
 
-/** Raw little-endian status burst from nodeB (no header on the wire). */
+/**
+ * Raw little-endian status burst from nodeB (no header on the wire).
+ * Defined in messages/status.yaml:3 (/messages/NodeBStatus).
+ * Requirements: HLR-NBS-001; LLR-NodeBStatus.LAYOUT, LLR-NodeBStatus.SIZE,
+ * LLR-NodeBStatus.TRUNCATED, LLR-NodeBStatus.TRAILING, LLR-NodeBStatus.diag.COUNT
+ */
 typedef struct demo_avionics_NodeBStatus {
-    uint32_t uptimeMs; /**< uptimeMs */
-    uint16_t channelMv[((size_t)(((int64_t)(demo_avionics_CHANNELS))))]; /**< channelMv */
-    uint8_t diag[16U]; size_t diag_count; /**< diag */
+    uint32_t uptimeMs; /**< uptimeMs (messages/status.yaml:9) */
+    uint16_t channelMv[((size_t)(((int64_t)(demo_avionics_CHANNELS))))]; /**< channelMv (messages/status.yaml:10) */
+    uint8_t diag[16U]; size_t diag_count; /**< diag (messages/status.yaml:13) */
 } demo_avionics_NodeBStatus;
 
 /** Smallest encoded size of NodeBStatus in bytes. */
@@ -166,7 +191,7 @@ typedef struct demo_avionics_NodeBStatus {
 
 /** Sets @p value to the defaults of NodeBStatus. */
 void demo_avionics_NodeBStatus_init(demo_avionics_NodeBStatus *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_avionics_NodeBStatus_validate(const demo_avionics_NodeBStatus *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_avionics_NodeBStatus_encode(const demo_avionics_NodeBStatus *value, struct wf_encoder *encoder);
@@ -183,10 +208,16 @@ wf_status demo_avionics_NodeBStatus_deserialize(const uint8_t *payload, size_t s
 /** The same with an explicit encoding. */
 wf_status demo_avionics_NodeBStatus_deserialize_with(const uint8_t *payload, size_t size, demo_avionics_NodeBStatus *value, const struct wf_encoding *encoding);
 
-/** Command sent to nodeC. */
+/**
+ * Command sent to nodeC.
+ * Defined in messages/status.yaml:16 (/messages/Command).
+ * Requirements: HLR-CMD-001; LLR-Command.LAYOUT, LLR-Command.SIZE, LLR-Command.TRUNCATED,
+ * LLR-Command.TRAILING, LLR-Command.target.DEFAULT, LLR-Command.target.RANGE,
+ * LLR-Command.sum.CHECKSUM
+ */
 typedef struct demo_avionics_Command {
-    uint8_t target; /**< target */
-    uint16_t opcode; /**< opcode */
+    uint8_t target; /**< target (messages/status.yaml:21) */
+    uint16_t opcode; /**< opcode (messages/status.yaml:22) */
 } demo_avionics_Command;
 
 /** Smallest encoded size of Command in bytes. */
@@ -197,7 +228,7 @@ typedef struct demo_avionics_Command {
 
 /** Sets @p value to the defaults of Command. */
 void demo_avionics_Command_init(demo_avionics_Command *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_avionics_Command_validate(const demo_avionics_Command *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_avionics_Command_encode(const demo_avionics_Command *value, struct wf_encoder *encoder);
@@ -214,9 +245,15 @@ wf_status demo_avionics_Command_deserialize(const uint8_t *payload, size_t size,
 /** The same with an explicit encoding. */
 wf_status demo_avionics_Command_deserialize_with(const uint8_t *payload, size_t size, demo_avionics_Command *value, const struct wf_encoding *encoding);
 
-/** Checksum crc16ccitt (crc) over [data, data + length). */
+/**
+ * Checksum crc16ccitt (crc) over [data, data + length).
+ * Requirements: HLR-LNK-001; LLR-crc16ccitt.ALGORITHM
+ */
 uint64_t demo_avionics_checksum_crc16ccitt(const uint8_t *data, size_t length);
-/** Checksum vendorSum (custom) over [data, data + length). */
+/**
+ * Checksum vendorSum (custom) over [data, data + length).
+ * Requirements: LLR-vendorSum.ALGORITHM
+ */
 uint64_t demo_avionics_checksum_vendorSum(const uint8_t *data, size_t length);
 
 #endif /* AVIONICS_DEMO_MODEL_H */

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from wireforge import docs_markdown as md
 from wireforge import findings as rule_findings
+from wireforge import lifecycle_c
 from wireforge import results as test_results
 
 if TYPE_CHECKING:
@@ -44,7 +45,7 @@ def section(ctx: DocsContext) -> list[str]:
     """Return the "Rule findings" section of code_standard.md."""
     lines = ["## Rule findings", ""]
     if not ctx.rules_provided:
-        return [*lines, NOT_PROVIDED, ""]
+        return [*lines, lifecycle_c.RULES_NOT_PROVIDED if ctx.language == "c" else NOT_PROVIDED, ""]
     everything = list(ctx.rule_findings)
     open_findings, unused = unjustified(ctx)
     per_tool = [

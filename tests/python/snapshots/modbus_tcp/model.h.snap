@@ -19,11 +19,20 @@ struct wf_encoder;
 struct wf_decoder;
 struct wf_encoding;
 
-/** Message ReadHoldingRegistersRequest. */
+/**
+ * Message ReadHoldingRegistersRequest.
+ * Defined in project.yaml:34 (/messages/ReadHoldingRegistersRequest).
+ * Requirements: MB-TCP-002; LLR-ReadHoldingRegistersRequest.LAYOUT,
+ * LLR-ReadHoldingRegistersRequest.SIZE, LLR-ReadHoldingRegistersRequest.TRUNCATED,
+ * LLR-ReadHoldingRegistersRequest.TRAILING, LLR-ReadHoldingRegistersRequest.unit.DEFAULT,
+ * LLR-ReadHoldingRegistersRequest.function.CONST,
+ * LLR-ReadHoldingRegistersRequest.startAddress.DEFAULT,
+ * LLR-ReadHoldingRegistersRequest.quantity.DEFAULT, LLR-ReadHoldingRegistersRequest.quantity.RANGE
+ */
 typedef struct modbus_tcp_ReadHoldingRegistersRequest {
-    uint8_t unit; /**< unit */
-    uint16_t startAddress; /**< startAddress */
-    uint16_t quantity; /**< quantity */
+    uint8_t unit; /**< unit (project.yaml:38) */
+    uint16_t startAddress; /**< startAddress (project.yaml:40) */
+    uint16_t quantity; /**< quantity (project.yaml:41) */
 } modbus_tcp_ReadHoldingRegistersRequest;
 
 /** Smallest encoded size of ReadHoldingRegistersRequest in bytes. */
@@ -34,7 +43,7 @@ typedef struct modbus_tcp_ReadHoldingRegistersRequest {
 
 /** Sets @p value to the defaults of ReadHoldingRegistersRequest. */
 void modbus_tcp_ReadHoldingRegistersRequest_init(modbus_tcp_ReadHoldingRegistersRequest *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status modbus_tcp_ReadHoldingRegistersRequest_validate(const modbus_tcp_ReadHoldingRegistersRequest *value);
 /** Appends the wire form of @p value to @p encoder. */
 void modbus_tcp_ReadHoldingRegistersRequest_encode(const modbus_tcp_ReadHoldingRegistersRequest *value, struct wf_encoder *encoder);
@@ -51,11 +60,20 @@ wf_status modbus_tcp_ReadHoldingRegistersRequest_deserialize(const uint8_t *payl
 /** The same with an explicit encoding. */
 wf_status modbus_tcp_ReadHoldingRegistersRequest_deserialize_with(const uint8_t *payload, size_t size, modbus_tcp_ReadHoldingRegistersRequest *value, const struct wf_encoding *encoding);
 
-/** Message ReadHoldingRegistersResponse. */
+/**
+ * Message ReadHoldingRegistersResponse.
+ * Defined in project.yaml:42 (/messages/ReadHoldingRegistersResponse).
+ * Requirements: MB-TCP-003; LLR-ReadHoldingRegistersResponse.LAYOUT,
+ * LLR-ReadHoldingRegistersResponse.SIZE, LLR-ReadHoldingRegistersResponse.TRUNCATED,
+ * LLR-ReadHoldingRegistersResponse.TRAILING, LLR-ReadHoldingRegistersResponse.unit.DEFAULT,
+ * LLR-ReadHoldingRegistersResponse.function.CONST,
+ * LLR-ReadHoldingRegistersResponse.byteCount.RANGE,
+ * LLR-ReadHoldingRegistersResponse.registers.COUNT
+ */
 typedef struct modbus_tcp_ReadHoldingRegistersResponse {
-    uint8_t unit; /**< unit */
-    uint8_t byteCount; /**< byteCount */
-    uint16_t registers[125U]; size_t registers_count; /**< registers */
+    uint8_t unit; /**< unit (project.yaml:46) */
+    uint8_t byteCount; /**< byteCount (project.yaml:48) */
+    uint16_t registers[125U]; size_t registers_count; /**< registers (project.yaml:49) */
 } modbus_tcp_ReadHoldingRegistersResponse;
 
 /** Smallest encoded size of ReadHoldingRegistersResponse in bytes. */
@@ -66,7 +84,7 @@ typedef struct modbus_tcp_ReadHoldingRegistersResponse {
 
 /** Sets @p value to the defaults of ReadHoldingRegistersResponse. */
 void modbus_tcp_ReadHoldingRegistersResponse_init(modbus_tcp_ReadHoldingRegistersResponse *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status modbus_tcp_ReadHoldingRegistersResponse_validate(const modbus_tcp_ReadHoldingRegistersResponse *value);
 /** Appends the wire form of @p value to @p encoder. */
 void modbus_tcp_ReadHoldingRegistersResponse_encode(const modbus_tcp_ReadHoldingRegistersResponse *value, struct wf_encoder *encoder);

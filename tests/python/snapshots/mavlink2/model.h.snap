@@ -19,13 +19,18 @@ struct wf_encoder;
 struct wf_decoder;
 struct wf_encoding;
 
-/** The presence of a system and its state (HEARTBEAT, 1 Hz). */
+/**
+ * The presence of a system and its state (HEARTBEAT, 1 Hz).
+ * Defined in project.yaml:51 (/messages/Heartbeat).
+ * Requirements: MAV2-003; LLR-Heartbeat.LAYOUT, LLR-Heartbeat.SIZE, LLR-Heartbeat.TRUNCATED,
+ * LLR-Heartbeat.TRAILING, LLR-Heartbeat.mavlinkVersion.CONST
+ */
 typedef struct drone_mavlink2_Heartbeat {
-    uint32_t customMode; /**< customMode */
-    uint8_t type; /**< type */
-    uint8_t autopilot; /**< autopilot */
-    uint8_t baseMode; /**< baseMode */
-    uint8_t systemStatus; /**< systemStatus */
+    uint32_t customMode; /**< customMode (project.yaml:56) */
+    uint8_t type; /**< type (project.yaml:57) */
+    uint8_t autopilot; /**< autopilot (project.yaml:58) */
+    uint8_t baseMode; /**< baseMode (project.yaml:59) */
+    uint8_t systemStatus; /**< systemStatus (project.yaml:60) */
 } drone_mavlink2_Heartbeat;
 
 /** Smallest encoded size of Heartbeat in bytes. */
@@ -36,7 +41,7 @@ typedef struct drone_mavlink2_Heartbeat {
 
 /** Sets @p value to the defaults of Heartbeat. */
 void drone_mavlink2_Heartbeat_init(drone_mavlink2_Heartbeat *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status drone_mavlink2_Heartbeat_validate(const drone_mavlink2_Heartbeat *value);
 /** Appends the wire form of @p value to @p encoder. */
 void drone_mavlink2_Heartbeat_encode(const drone_mavlink2_Heartbeat *value, struct wf_encoder *encoder);
@@ -53,24 +58,29 @@ wf_status drone_mavlink2_Heartbeat_deserialize(const uint8_t *payload, size_t si
 /** The same with an explicit encoding. */
 wf_status drone_mavlink2_Heartbeat_deserialize_with(const uint8_t *payload, size_t size, drone_mavlink2_Heartbeat *value, const struct wf_encoding *encoding);
 
-/** The raw GPS fix, not the filtered position (GPS_RAW_INT); the last six fields are extensions. */
+/**
+ * The raw GPS fix, not the filtered position (GPS_RAW_INT); the last six fields are extensions.
+ * Defined in project.yaml:62 (/messages/GpsRawInt).
+ * Requirements: MAV2-003, MAV2-004; LLR-GpsRawInt.LAYOUT, LLR-GpsRawInt.SIZE,
+ * LLR-GpsRawInt.TRUNCATED, LLR-GpsRawInt.TRAILING
+ */
 typedef struct drone_mavlink2_GpsRawInt {
-    uint64_t timeUsec; /**< timeUsec [us] */
-    int32_t lat; /**< lat [deg] */
-    int32_t lon; /**< lon [deg] */
-    int32_t alt; /**< Altitude above mean sea level. [mm] */
-    uint16_t eph; /**< Horizontal dilution of precision times 100 (65535 if unknown). */
-    uint16_t epv; /**< Vertical dilution of precision times 100 (65535 if unknown). */
-    uint16_t vel; /**< vel [cm/s] */
-    uint16_t cog; /**< Course over ground (65535 if unknown). [cdeg] */
-    uint8_t fixType; /**< GPS_FIX_TYPE: 0 no GPS, 1 no fix, 2 2D, 3 3D, ... */
-    uint8_t satellitesVisible; /**< Satellites visible (255 if unknown). */
-    int32_t altEllipsoid; /**< Altitude above the WGS84 ellipsoid (extension). [mm] */
-    uint32_t hAcc; /**< Horizontal accuracy (extension). [mm] */
-    uint32_t vAcc; /**< Vertical accuracy (extension). [mm] */
-    uint32_t velAcc; /**< Speed accuracy (extension). [mm/s] */
-    uint32_t hdgAcc; /**< Heading accuracy (extension). [degE5] */
-    uint16_t yaw; /**< Yaw from the GPS, 0 if unknown (extension). [cdeg] */
+    uint64_t timeUsec; /**< timeUsec [us] (project.yaml:67) */
+    int32_t lat; /**< lat [deg] (project.yaml:68) */
+    int32_t lon; /**< lon [deg] (project.yaml:69) */
+    int32_t alt; /**< Altitude above mean sea level. [mm] (project.yaml:70) */
+    uint16_t eph; /**< Horizontal dilution of precision times 100 (65535 if unknown). (project.yaml:71) */
+    uint16_t epv; /**< Vertical dilution of precision times 100 (65535 if unknown). (project.yaml:72) */
+    uint16_t vel; /**< vel [cm/s] (project.yaml:73) */
+    uint16_t cog; /**< Course over ground (65535 if unknown). [cdeg] (project.yaml:74) */
+    uint8_t fixType; /**< GPS_FIX_TYPE: 0 no GPS, 1 no fix, 2 2D, 3 3D, ... (project.yaml:75) */
+    uint8_t satellitesVisible; /**< Satellites visible (255 if unknown). (project.yaml:76) */
+    int32_t altEllipsoid; /**< Altitude above the WGS84 ellipsoid (extension). [mm] (project.yaml:77) */
+    uint32_t hAcc; /**< Horizontal accuracy (extension). [mm] (project.yaml:78) */
+    uint32_t vAcc; /**< Vertical accuracy (extension). [mm] (project.yaml:79) */
+    uint32_t velAcc; /**< Speed accuracy (extension). [mm/s] (project.yaml:80) */
+    uint32_t hdgAcc; /**< Heading accuracy (extension). [degE5] (project.yaml:81) */
+    uint16_t yaw; /**< Yaw from the GPS, 0 if unknown (extension). [cdeg] (project.yaml:82) */
 } drone_mavlink2_GpsRawInt;
 
 /** Smallest encoded size of GpsRawInt in bytes. */
@@ -81,7 +91,7 @@ typedef struct drone_mavlink2_GpsRawInt {
 
 /** Sets @p value to the defaults of GpsRawInt. */
 void drone_mavlink2_GpsRawInt_init(drone_mavlink2_GpsRawInt *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status drone_mavlink2_GpsRawInt_validate(const drone_mavlink2_GpsRawInt *value);
 /** Appends the wire form of @p value to @p encoder. */
 void drone_mavlink2_GpsRawInt_encode(const drone_mavlink2_GpsRawInt *value, struct wf_encoder *encoder);
@@ -104,15 +114,20 @@ wf_status drone_mavlink2_GpsRawInt_deserialize(const uint8_t *payload, size_t si
 /** The same with an explicit encoding. */
 wf_status drone_mavlink2_GpsRawInt_deserialize_with(const uint8_t *payload, size_t size, drone_mavlink2_GpsRawInt *value, const struct wf_encoding *encoding);
 
-/** The attitude in the aeronautical frame (ATTITUDE). */
+/**
+ * The attitude in the aeronautical frame (ATTITUDE).
+ * Defined in project.yaml:83 (/messages/Attitude).
+ * Requirements: MAV2-003; LLR-Attitude.LAYOUT, LLR-Attitude.SIZE, LLR-Attitude.TRUNCATED,
+ * LLR-Attitude.TRAILING
+ */
 typedef struct drone_mavlink2_Attitude {
-    uint32_t timeBootMs; /**< timeBootMs [ms] */
-    float roll; /**< roll [rad] */
-    float pitch; /**< pitch [rad] */
-    float yaw; /**< yaw [rad] */
-    float rollspeed; /**< rollspeed [rad/s] */
-    float pitchspeed; /**< pitchspeed [rad/s] */
-    float yawspeed; /**< yawspeed [rad/s] */
+    uint32_t timeBootMs; /**< timeBootMs [ms] (project.yaml:88) */
+    float roll; /**< roll [rad] (project.yaml:89) */
+    float pitch; /**< pitch [rad] (project.yaml:90) */
+    float yaw; /**< yaw [rad] (project.yaml:91) */
+    float rollspeed; /**< rollspeed [rad/s] (project.yaml:92) */
+    float pitchspeed; /**< pitchspeed [rad/s] (project.yaml:93) */
+    float yawspeed; /**< yawspeed [rad/s] (project.yaml:94) */
 } drone_mavlink2_Attitude;
 
 /** Smallest encoded size of Attitude in bytes. */
@@ -123,7 +138,7 @@ typedef struct drone_mavlink2_Attitude {
 
 /** Sets @p value to the defaults of Attitude. */
 void drone_mavlink2_Attitude_init(drone_mavlink2_Attitude *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status drone_mavlink2_Attitude_validate(const drone_mavlink2_Attitude *value);
 /** Appends the wire form of @p value to @p encoder. */
 void drone_mavlink2_Attitude_encode(const drone_mavlink2_Attitude *value, struct wf_encoder *encoder);
@@ -140,17 +155,22 @@ wf_status drone_mavlink2_Attitude_deserialize(const uint8_t *payload, size_t siz
 /** The same with an explicit encoding. */
 wf_status drone_mavlink2_Attitude_deserialize_with(const uint8_t *payload, size_t size, drone_mavlink2_Attitude *value, const struct wf_encoding *encoding);
 
-/** The filtered global position (GLOBAL_POSITION_INT). */
+/**
+ * The filtered global position (GLOBAL_POSITION_INT).
+ * Defined in project.yaml:95 (/messages/GlobalPositionInt).
+ * Requirements: MAV2-003; LLR-GlobalPositionInt.LAYOUT, LLR-GlobalPositionInt.SIZE,
+ * LLR-GlobalPositionInt.TRUNCATED, LLR-GlobalPositionInt.TRAILING
+ */
 typedef struct drone_mavlink2_GlobalPositionInt {
-    uint32_t timeBootMs; /**< timeBootMs [ms] */
-    int32_t lat; /**< lat [deg] */
-    int32_t lon; /**< lon [deg] */
-    int32_t alt; /**< alt [mm] */
-    int32_t relativeAlt; /**< relativeAlt [mm] */
-    int16_t vx; /**< vx [cm/s] */
-    int16_t vy; /**< vy [cm/s] */
-    int16_t vz; /**< vz [cm/s] */
-    uint16_t hdg; /**< Heading, 65535 if unknown. [cdeg] */
+    uint32_t timeBootMs; /**< timeBootMs [ms] (project.yaml:100) */
+    int32_t lat; /**< lat [deg] (project.yaml:101) */
+    int32_t lon; /**< lon [deg] (project.yaml:102) */
+    int32_t alt; /**< alt [mm] (project.yaml:103) */
+    int32_t relativeAlt; /**< relativeAlt [mm] (project.yaml:104) */
+    int16_t vx; /**< vx [cm/s] (project.yaml:105) */
+    int16_t vy; /**< vy [cm/s] (project.yaml:106) */
+    int16_t vz; /**< vz [cm/s] (project.yaml:107) */
+    uint16_t hdg; /**< Heading, 65535 if unknown. [cdeg] (project.yaml:108) */
 } drone_mavlink2_GlobalPositionInt;
 
 /** Smallest encoded size of GlobalPositionInt in bytes. */
@@ -161,7 +181,7 @@ typedef struct drone_mavlink2_GlobalPositionInt {
 
 /** Sets @p value to the defaults of GlobalPositionInt. */
 void drone_mavlink2_GlobalPositionInt_init(drone_mavlink2_GlobalPositionInt *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status drone_mavlink2_GlobalPositionInt_validate(const drone_mavlink2_GlobalPositionInt *value);
 /** Appends the wire form of @p value to @p encoder. */
 void drone_mavlink2_GlobalPositionInt_encode(const drone_mavlink2_GlobalPositionInt *value, struct wf_encoder *encoder);
@@ -184,19 +204,24 @@ wf_status drone_mavlink2_GlobalPositionInt_deserialize(const uint8_t *payload, s
 /** The same with an explicit encoding. */
 wf_status drone_mavlink2_GlobalPositionInt_deserialize_with(const uint8_t *payload, size_t size, drone_mavlink2_GlobalPositionInt *value, const struct wf_encoding *encoding);
 
-/** A command with up to seven parameters (COMMAND_LONG). */
+/**
+ * A command with up to seven parameters (COMMAND_LONG).
+ * Defined in project.yaml:109 (/messages/CommandLong).
+ * Requirements: MAV2-003; LLR-CommandLong.LAYOUT, LLR-CommandLong.SIZE, LLR-CommandLong.TRUNCATED,
+ * LLR-CommandLong.TRAILING
+ */
 typedef struct drone_mavlink2_CommandLong {
-    float param1; /**< param1 */
-    float param2; /**< param2 */
-    float param3; /**< param3 */
-    float param4; /**< param4 */
-    float param5; /**< param5 */
-    float param6; /**< param6 */
-    float param7; /**< param7 */
-    uint16_t command; /**< command */
-    uint8_t targetSystem; /**< targetSystem */
-    uint8_t targetComponent; /**< targetComponent */
-    uint8_t confirmation; /**< confirmation */
+    float param1; /**< param1 (project.yaml:114) */
+    float param2; /**< param2 (project.yaml:115) */
+    float param3; /**< param3 (project.yaml:116) */
+    float param4; /**< param4 (project.yaml:117) */
+    float param5; /**< param5 (project.yaml:118) */
+    float param6; /**< param6 (project.yaml:119) */
+    float param7; /**< param7 (project.yaml:120) */
+    uint16_t command; /**< command (project.yaml:121) */
+    uint8_t targetSystem; /**< targetSystem (project.yaml:122) */
+    uint8_t targetComponent; /**< targetComponent (project.yaml:123) */
+    uint8_t confirmation; /**< confirmation (project.yaml:124) */
 } drone_mavlink2_CommandLong;
 
 /** Smallest encoded size of CommandLong in bytes. */
@@ -207,7 +232,7 @@ typedef struct drone_mavlink2_CommandLong {
 
 /** Sets @p value to the defaults of CommandLong. */
 void drone_mavlink2_CommandLong_init(drone_mavlink2_CommandLong *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status drone_mavlink2_CommandLong_validate(const drone_mavlink2_CommandLong *value);
 /** Appends the wire form of @p value to @p encoder. */
 void drone_mavlink2_CommandLong_encode(const drone_mavlink2_CommandLong *value, struct wf_encoder *encoder);
@@ -224,14 +249,19 @@ wf_status drone_mavlink2_CommandLong_deserialize(const uint8_t *payload, size_t 
 /** The same with an explicit encoding. */
 wf_status drone_mavlink2_CommandLong_deserialize_with(const uint8_t *payload, size_t size, drone_mavlink2_CommandLong *value, const struct wf_encoding *encoding);
 
-/** The answer to a command (COMMAND_ACK); the last four fields are extensions. */
+/**
+ * The answer to a command (COMMAND_ACK); the last four fields are extensions.
+ * Defined in project.yaml:125 (/messages/CommandAck).
+ * Requirements: MAV2-003, MAV2-004; LLR-CommandAck.LAYOUT, LLR-CommandAck.SIZE,
+ * LLR-CommandAck.TRUNCATED, LLR-CommandAck.TRAILING
+ */
 typedef struct drone_mavlink2_CommandAck {
-    uint16_t command; /**< command */
-    uint8_t result; /**< MAV_RESULT: 0 accepted, 1 temporarily rejected, 2 denied, ... */
-    uint8_t progress; /**< Progress in percent while in progress (extension). */
-    int32_t resultParam2; /**< Additional result information (extension). */
-    uint8_t targetSystem; /**< The system that sent the command (extension). */
-    uint8_t targetComponent; /**< The component that sent the command (extension). */
+    uint16_t command; /**< command (project.yaml:130) */
+    uint8_t result; /**< MAV_RESULT: 0 accepted, 1 temporarily rejected, 2 denied, ... (project.yaml:131) */
+    uint8_t progress; /**< Progress in percent while in progress (extension). (project.yaml:132) */
+    int32_t resultParam2; /**< Additional result information (extension). (project.yaml:133) */
+    uint8_t targetSystem; /**< The system that sent the command (extension). (project.yaml:134) */
+    uint8_t targetComponent; /**< The component that sent the command (extension). (project.yaml:135) */
 } drone_mavlink2_CommandAck;
 
 /** Smallest encoded size of CommandAck in bytes. */
@@ -242,7 +272,7 @@ typedef struct drone_mavlink2_CommandAck {
 
 /** Sets @p value to the defaults of CommandAck. */
 void drone_mavlink2_CommandAck_init(drone_mavlink2_CommandAck *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status drone_mavlink2_CommandAck_validate(const drone_mavlink2_CommandAck *value);
 /** Appends the wire form of @p value to @p encoder. */
 void drone_mavlink2_CommandAck_encode(const drone_mavlink2_CommandAck *value, struct wf_encoder *encoder);
@@ -259,7 +289,10 @@ wf_status drone_mavlink2_CommandAck_deserialize(const uint8_t *payload, size_t s
 /** The same with an explicit encoding. */
 wf_status drone_mavlink2_CommandAck_deserialize_with(const uint8_t *payload, size_t size, drone_mavlink2_CommandAck *value, const struct wf_encoding *encoding);
 
-/** Checksum mavlinkCrc (custom) over [data, data + length). */
+/**
+ * Checksum mavlinkCrc (custom) over [data, data + length).
+ * Requirements: MAV2-002; LLR-mavlinkCrc.ALGORITHM
+ */
 uint64_t drone_mavlink2_checksum_mavlinkCrc(const uint8_t *data, size_t length);
 
 #endif /* MAVLINK2_MODEL_H */

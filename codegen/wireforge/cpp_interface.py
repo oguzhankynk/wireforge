@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from wireforge.cpp import Names, Writer, guard
+from wireforge.cpp import Names, Writer, guard, one_line
 from wireforge.cpp_codec import encoding_literal
 from wireforge.model import (
     BUILTIN_BITS,
@@ -504,7 +504,7 @@ class InterfaceHeader:
             default = "{}"
             if item.default is not None and not isinstance(item.default, list):
                 default = f"{{{self.names.literal(item, item.default)}}}"
-            doc = item.description or item.name
+            doc = one_line(item.description or item.name)
             lines.append(f"    {self.names.scalar(item.type)} {item.name}{default}; ///< {doc}")
         self._lines([*lines, "};", ""])
 

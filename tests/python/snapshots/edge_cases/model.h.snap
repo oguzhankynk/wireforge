@@ -28,9 +28,12 @@ typedef uint8_t demo_edge_Level;
 /** true when @p value is a member of Level. */
 bool demo_edge_Level_is_valid(demo_edge_Level value);
 
-/** Type Inner. */
+/**
+ * Type Inner.
+ * Defined in project.yaml:15 (/types/Inner).
+ */
 typedef struct demo_edge_Inner {
-    int32_t value[1U]; size_t value_count; /**< value */
+    int32_t value[1U]; size_t value_count; /**< value (project.yaml:18) */
 } demo_edge_Inner;
 
 /** Smallest encoded size of Inner in bytes. */
@@ -41,18 +44,21 @@ typedef struct demo_edge_Inner {
 
 /** Sets @p value to the defaults of Inner. */
 void demo_edge_Inner_init(demo_edge_Inner *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_edge_Inner_validate(const demo_edge_Inner *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_edge_Inner_encode(const demo_edge_Inner *value, struct wf_encoder *encoder);
 /** Reads @p value from @p decoder. */
 void demo_edge_Inner_decode(demo_edge_Inner *value, struct wf_decoder *decoder);
 
-/** 16 bits total, signed fields. */
+/**
+ * 16 bits total, signed fields.
+ * Defined in project.yaml:19 (/types/Packed).
+ */
 typedef struct demo_edge_Packed {
-    int8_t delta; /**< delta */
-    demo_edge_Level level; /**< level */
-    bool flag; /**< flag */
+    int8_t delta; /**< delta (project.yaml:22) */
+    demo_edge_Level level; /**< level (project.yaml:23) */
+    bool flag; /**< flag (project.yaml:24) */
 } demo_edge_Packed;
 
 /** Smallest encoded size of Packed in bytes. */
@@ -63,16 +69,19 @@ typedef struct demo_edge_Packed {
 
 /** Sets @p value to the defaults of Packed. */
 void demo_edge_Packed_init(demo_edge_Packed *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_edge_Packed_validate(const demo_edge_Packed *value);
 
-/** Message Everything. */
+/**
+ * Message Everything.
+ * Defined in project.yaml:28 (/messages/Everything).
+ */
 typedef struct demo_edge_Everything {
-    uint64_t big; /**< big */
-    demo_edge_Packed packed; /**< packed */
-    demo_edge_Inner inner; /**< inner */
-    uint16_t maybeEmpty[8U]; size_t maybeEmpty_count; /**< maybeEmpty */
-    char name[16U]; size_t name_count; /**< name */
+    uint64_t big; /**< big (project.yaml:32) */
+    demo_edge_Packed packed; /**< packed (project.yaml:33) */
+    demo_edge_Inner inner; /**< inner (project.yaml:34) */
+    uint16_t maybeEmpty[8U]; size_t maybeEmpty_count; /**< maybeEmpty (project.yaml:36) */
+    char name[16U]; size_t name_count; /**< name (project.yaml:38) */
 } demo_edge_Everything;
 
 /** Smallest encoded size of Everything in bytes. */
@@ -83,7 +92,7 @@ typedef struct demo_edge_Everything {
 
 /** Sets @p value to the defaults of Everything. */
 void demo_edge_Everything_init(demo_edge_Everything *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_edge_Everything_validate(const demo_edge_Everything *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_edge_Everything_encode(const demo_edge_Everything *value, struct wf_encoder *encoder);

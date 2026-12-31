@@ -513,18 +513,26 @@ def generate_zip(
 
 @router.get("/projects/{project}/docs")
 def lifecycle_zip(
-    store: Store, project: str, *, strict: bool = False, node: str | None = None
+    store: Store,
+    project: str,
+    *,
+    strict: bool = False,
+    language: Literal["cpp", "c"] = "cpp",
+    node: str | None = None,
 ) -> Response:
-    """Download the requirements, design, test and traceability documents as a zip."""
+    """Download the requirements, design, test and traceability documents as a zip.
+
+    `language` is that of the generated code they describe; the own language of a unit wins.
+    """
     try:
         result, data = service.lifecycle_archive(
-            store.project_dir(project), strict=strict, node=node
+            store.project_dir(project), strict=strict, node=node, language=language
         )
     except ServiceError as error:
         raise _service_error(error) from error
     if not data:
         return JSONResponse(result.to_dict(), status_code=422)
-    part = f"-{node}" if node else ""
+    part = f"-{node}" if node else "-c" if language == "c" else ""
     headers = {"Content-Disposition": f'attachment; filename="{project}{part}-docs.zip"'}
     return Response(data, media_type="application/zip", headers=headers)
 

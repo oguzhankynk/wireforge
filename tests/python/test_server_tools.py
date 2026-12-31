@@ -265,6 +265,17 @@ def test_docs_download(client: TestClient) -> None:
     assert not broken.json()["ok"]
 
 
+def test_docs_download_for_c(client: TestClient) -> None:
+    response = client.get("/api/projects/avionics/docs", params={"language": "c"})
+    assert 'filename="avionics-c-docs.zip"' in response.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        text = archive.read("traceability.md").decode()
+    assert "avionics_demo/model.c:" in text
+    assert ".hpp" not in text
+    whole = client.get("/api/projects/system/docs", params={"language": "c"})
+    assert whole.status_code == client.get("/api/projects/system/preview").status_code
+
+
 def test_requirements_import_and_lock(client: TestClient, tmp_path: Path) -> None:
     (tmp_path / "workspace" / "avionics" / "requirements" / "hlr.yaml").unlink()
     sample = Path(__file__).resolve().parents[2] / "examples" / "02_multi_interface_avionics"

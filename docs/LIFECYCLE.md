@@ -36,9 +36,10 @@ reject the model; each finding is printed and listed in `index.md`:
 |------|---------|
 | DS-1 | the project defines no requirements |
 | DS-2 | a message or interface without any high-level requirement behind it |
-| DS-3 | a low-level requirement without a generated test (requirements the runtime tests verify are exempt) |
+| DS-3 | a low-level requirement without a generated test (exempt: requirements the runtime tests verify and, for C code, those not generated for the unit) |
 | DS-4 | a requirement verified by `test` that no model element uses, or that has no requirement vector |
 
+DS-5 to DS-7 need test results, DS-8 a number lock, DS-9 rule findings and DS-10 is for C code; they are described below.
 With no requirements only DS-1 is reported. The documents are written in any case.
 
 ## Stable ids, import and export
@@ -75,6 +76,50 @@ tests verify (an unknown message id) counts as tested only when a runtime requir
 rule DS-3 reports it. The dossier of the runtime itself is ours: `wireforge docs --runtime` produces it in CI for every
 release (docs/RUNTIME.md, "Requirements"), and a project refers to it instead of producing it again.
 
+## C99 code
+The documents describe the generated C++ code by default. `wireforge docs <project> -o <dir> --language c` describes the
+C99 code instead: files, functions and line numbers of `model.h`, `model.c` and the interface files, the tests of the C
+test project, and design, coupling and code rules in terms of the C code. `traceability.csv` and `llr.reqifz` carry the C
+locations, `--since` compares the C code, and `--rule-findings` counts the findings in the C files and the C runtime. The
+requirements, their ids and their texts are the same for both languages.
+
+For a unit (`--node`) its own `language` decides, as for `generate`. The documents of a whole system refer to C++ names of
+the undivided model, which `generate` does not write for a project with `nodes`; use the documents of each unit for the
+link to code. With `--language c` they are refused. `docs --runtime` has no C variant either.
+
+The code of a requirement is the function that carries it out, or each of them when there are several: a range is checked
+in `_encode` and in `_decode`, a frame checksum is written in `_write_frame` and checked by the decoder that `_link_init`
+sets up. (`_validate` is not named: it is a check the application may call, not the one that makes encoding fail.) A
+location is only given when the check, constant or assignment is in the function and, for the checks of a received frame,
+when the receive path calls it. For a `RANGE` as wide as the type of its field the location is the struct member: the
+type cannot hold a value outside the range, so there is no check. These entries are not locations:
+- `not generated for this unit`: the unit has no code for the requirement because it only receives (no encoder) or only
+  sends (no callbacks) on the interface. No test counts for it, and DS-3 does not ask for one.
+- `no check on encode`, `no check of the maximum on encode`, `no check against the count field on encode` or `no check on
+  receive`, after the locations: the code carries the requirement out only in part. Examples are a trailer constant that
+  is sent but not checked (with framing, or without a trailer checksum), the count of a `fill` array or of a text of
+  fixed width, which `_encode` does not check, and the count of a second array with the same count field and a `min`,
+  which `_encode` checks against its limits but does not compare with the count it writes. `wireforge trace` lists these
+  as "LLRs carried out only in part"; the table "Requirements to tests" names the low-level requirement with each. In a
+  unit that only receives, a constant or checksum has the location of its check alone.
+- `-` (empty in the CSV and ReqIF files): the generated C code does not carry the requirement out, for example a range on
+  a header field. `wireforge trace` lists these as "LLRs without code that implements them".
+
+No strict rule reports missing code, and a test can be recorded for a requirement of the last two kinds all the same.
+`index.md` counts all three kinds and `traceability.md` lists them under "Gaps". Review each of them.
+
+What the C documents do not have:
+- **Test results.** `--results` is refused: the C test project does not write all the files it reads.
+- **Requirement vectors.** The C test project does not run them; they are only checked against the reference codec when
+  the project is validated. **At present `docs --strict --language c` cannot pass for a project that has a requirement
+  with `verification: test`**: with a vector DS-10 reports that no C test runs it, without one DS-4 reports that it is
+  missing. Changing `verification` only to get a pass would be a false statement about how the requirement is verified.
+- **Runtime requirements.** `runtime/requirements.yaml` covers the C++ runtime, so the `Runtime` column is empty. The
+  generated C tests check an unknown message id themselves.
+
+The server has `/docs?language=c`. The MCP tool `lifecycle_docs` has no language argument, like `generate_code`: it
+describes C code only for a unit whose `language` is `c`.
+
 ## Two kinds of expectation
 Most generated tests take their expected result from the reference codec of WireForge (oracle `reference-codec`). A
 mistake in how the model is read would then be in both the codec and the generated code, and the tests would stay
@@ -107,8 +152,8 @@ WireForge does not check coding rules. `docs/CODING_RULES.md` maps the categorie
 checks that run on generated code and the runtime. A conformance claim needs the results of a licensed checker:
 `wireforge docs <project> -o <dir> --rule-findings report.sarif` (repeatable) reads SARIF 2.1.0 or cppcheck XML version 2
 and adds the section "Rule findings" to `code_standard.md`. Only findings in generated headers and in the runtime
-headers count; the number of findings elsewhere is stated. Per tool and rule, the section lists the findings that have no
-deviation and the deviations nobody used.
+headers count (for C also the generated sources); the number of findings elsewhere is stated. Per tool and rule, the
+section lists the findings that have no deviation and the deviations nobody used.
 
 A finding is justified in `deviations.yaml` with `kind: rule`: the tool name (case does not matter), the rule as the tool
 writes it, a file glob, optionally a function glob, the category (`justified`, `false-positive` or `not-applicable`), the

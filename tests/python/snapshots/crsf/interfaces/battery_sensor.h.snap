@@ -78,7 +78,13 @@ wf_status rc_crsf_battery_sensor_BatterySensor_default_raw(const rc_crsf_battery
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status rc_crsf_battery_sensor_dispatch_frame(const rc_crsf_battery_sensor_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: CRSF-001, CRSF-002, CRSF-003; LLR-battery_sensor.header.sync.CONST,
+ * LLR-battery_sensor.trailer.crc.CHECKSUM, LLR-battery_sensor.FRAME_ENCODE,
+ * LLR-battery_sensor.FRAME_SYNC, LLR-battery_sensor.FRAME_LENGTH, LLR-battery_sensor.FRAME_RESYNC,
+ * LLR-battery_sensor.FRAME_MAX, LLR-battery_sensor.DISPATCH, LLR-battery_sensor.RAW
+ */
 typedef struct rc_crsf_battery_sensor_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[rc_crsf_battery_sensor_RX_BUFFER_BYTES]; /**< Received bytes. */

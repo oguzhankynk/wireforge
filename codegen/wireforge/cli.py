@@ -152,6 +152,9 @@ def _docs(args: argparse.Namespace) -> Result:
         if args.project is not None:
             message = "give a project or --runtime, not both"
             raise UsageError(message)
+        if args.language != "cpp":
+            message = "the documents of the runtime library are those of its C++ headers only"
+            raise UsageError(message)
         return service.runtime_docs(args.output, results=args.results, strict=args.strict)
     if args.project is None:
         message = "give a project, or --runtime for the documents of the runtime library"
@@ -163,6 +166,7 @@ def _docs(args: argparse.Namespace) -> Result:
         args.since,
         tuple(args.rule_findings or ()),
         args.node,
+        args.language,
     )
     return service.lifecycle_docs(
         args.project, args.output, strict=args.strict, results=args.results, options=options
@@ -318,7 +322,7 @@ def _mcp(args: argparse.Namespace) -> Result:
 
 
 def _trace(args: argparse.Namespace) -> Result:
-    result = service.trace_report(args.project, args.format, args.node)
+    result = service.trace_report(args.project, args.format, args.node, args.language)
     if args.output is not None and result.ok:
         args.output.write_text(result.text, encoding="utf-8")
         result.text = f"wrote {args.output}\n"
@@ -522,6 +526,15 @@ def _unit_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--node", help="only this unit of a project with `nodes`")
 
 
+def _language_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--language",
+        choices=("cpp", "c"),
+        default="cpp",
+        help="language of the generated code to refer to (a unit's own `language` wins)",
+    )
+
+
 def _report_commands(add: Callable[[str, Handler, str], argparse.ArgumentParser]) -> None:
     parser = add("analyze", _analyze, "Layout report (ICD) per profile.")
     _project(parser)
@@ -533,6 +546,7 @@ def _report_commands(add: Callable[[str, Handler, str], argparse.ArgumentParser]
     parser.add_argument("--format", choices=("markdown", "csv"), default="markdown")
     parser.add_argument("-o", "--output", type=Path)
     _unit_option(parser)
+    _language_option(parser)
     parser = add("docs", _docs, "Write requirements, design, test and traceability documents.")
     parser.add_argument("project", type=Path, nargs="?", help="project directory or root file")
     parser.add_argument(
@@ -553,6 +567,7 @@ def _report_commands(add: Callable[[str, Handler, str], argparse.ArgumentParser]
     )
     parser.add_argument("--allow-dirty", action="store_true", help="link even with local changes")
     _unit_option(parser)
+    _language_option(parser)
     parser.add_argument("--since", metavar="REV", help="also write impact.md for a git revision")
     parser = add(
         "reqs-import", _reqs_import, "Import the high-level requirements of a ReqIF or CSV file."

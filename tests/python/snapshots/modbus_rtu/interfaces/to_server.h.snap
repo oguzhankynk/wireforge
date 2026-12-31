@@ -94,7 +94,13 @@ wf_status modbus_rtu_to_server_WriteSingleRegister_default_raw(const modbus_rtu_
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status modbus_rtu_to_server_dispatch_frame(const modbus_rtu_to_server_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: MB-RTU-001, MB-RTU-003, MB-RTU-005; LLR-to_server.header.address.DEFAULT,
+ * LLR-to_server.header.address.RANGE, LLR-to_server.trailer.crc.CHECKSUM,
+ * LLR-to_server.FRAME_ENCODE, LLR-to_server.FRAME_MAX, LLR-to_server.DISPATCH,
+ * LLR-to_server.DISPATCH_UNKNOWN, LLR-to_server.RAW
+ */
 typedef struct modbus_rtu_to_server_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[modbus_rtu_to_server_RX_BUFFER_BYTES]; /**< Received bytes. */

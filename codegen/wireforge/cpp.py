@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from wireforge import expr
 from wireforge.model import (
@@ -14,6 +16,7 @@ from wireforge.model import (
     Field,
     Project,
     Scalar,
+    Source,
     Struct,
     Value,
 )
@@ -65,6 +68,23 @@ class Writer:
     def text(self) -> str:
         """Return the accumulated text with a final newline."""
         return "\n".join(self.lines).rstrip("\n") + "\n"
+
+
+def one_line(text: str) -> str:
+    """Return a text of the model on one line, for a comment.
+
+    A backslash at the end would continue a `///` comment on the next line and hide the code there,
+    so a full stop follows it.
+    """
+    line = " ".join(text.split())
+    return f"{line}." if line.endswith("\\") else line
+
+
+def source_text(project: Project, source: Source) -> str:
+    """Return `file:line` of a model element, relative to the project directory."""
+    root = Path(project.source.file).parent
+    relative = Path(os.path.relpath(source.file, root)).as_posix()
+    return f"{relative}:{source.line}" if source.line is not None else relative
 
 
 def guard(*parts: str) -> str:

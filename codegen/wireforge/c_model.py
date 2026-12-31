@@ -9,11 +9,21 @@ function is global and starts with the prefix of the project (`c_names.py`).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from wireforge.c_names import C_KEYWORDS, CGenerationError, CNames, used_names
-from wireforge.cpp import Writer, guard, plain_count, string_literal, type_order, wire_only
+from wireforge.cpp import (
+    Writer,
+    guard,
+    one_line,
+    plain_count,
+    source_text,
+    string_literal,
+    type_order,
+    wire_only,
+)
 from wireforge.model import (
     BUILTIN_BITS,
     FLOAT_TYPES,
@@ -36,16 +46,25 @@ from wireforge.scaling import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from wireforge.generate import Banner
 
 BYTE_BITS = 8
+COMMENT_MARK = re.compile(r"/(?=\*)|\*(?=/)")
 CRC32 = (32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF)
 
 
-def _description(text: str | None, fallback: str) -> str:
-    return " ".join((text or fallback).split())
+def comment_text(text: str) -> str:
+    """Return a text of the model on one line that cannot open or close a C comment."""
+    return COMMENT_MARK.sub(r"\g<0> ", one_line(text))
+
+
+def block_comment(text: str, more: Sequence[str] = ()) -> list[str]:
+    """Return a documentation comment; the lines of `more` follow the text on lines of their own."""
+    if not more:
+        return [f"/** {text} */"]
+    return ["/**", *(f" * {line}" for line in (text, *more)), " */"]
 
 
 def checksum_size(checksum: Checksum) -> int:
@@ -88,9 +107,15 @@ class _Leaf:
 class CModel:
     """Writes `model.h` and `model.c` of one project."""
 
-    def __init__(self, project: Project, banner: Banner) -> None:
-        """Bind to the project; refuse what generated C cannot express yet."""
+    def __init__(
+        self, project: Project, banner: Banner, notes: dict[str, list[str]] | None = None
+    ) -> None:
+        """Bind to the project; refuse what generated C cannot express yet.
+
+        `notes` trace the requirements of each element (`llr.requirement_notes`).
+        """
         self.project = project
+        self.notes = notes or {}
         self.names = CNames(project)
         self.banner = banner
         self.header = Writer()
@@ -141,6 +166,14 @@ class CModel:
         return item.message is not None or item.name in self.called
 
     # --- helpers --------------------------------------------------------------------------------
+
+    def note(self, owner: str) -> list[str]:
+        """Return the requirement trace of an element (nothing without a requirements catalog)."""
+        return [line.removeprefix("/// ") for line in self.notes.get(owner, ())]
+
+    def _source_text(self, item: Field | Struct) -> str:
+        """Return `file:line` of an element; a file name cannot open or close a comment."""
+        return COMMENT_MARK.sub(r"\g<0> ", source_text(self.project, item.source))
 
     def _members(self, item: Struct) -> list[Field]:
         hidden = wire_only(item)
@@ -211,9 +244,9 @@ class CModel:
         for item in project.messages.values():
             self._header_struct(item, "Message")
         for checksum in project.checksums.values():
-            out.line(
-                f"/** Checksum {checksum.name} ({checksum.algo}) over [data, data + length). */"
-            )
+            text = f"Checksum {checksum.name} ({checksum.algo}) over [data, data + length)."
+            for line in block_comment(text, self.note(checksum.name)):
+                out.line(line)
             function = names.checksum_function(checksum.name)
             out.line(f"uint64_t {function}(const uint8_t *data, size_t length);")
         if project.checksums:
@@ -270,7 +303,8 @@ class CModel:
         out, names = self.header, self.names
         for enum in self.project.enums.values():
             type_name = names.tname(enum.name)
-            out.line(f"/** Enumeration {enum.name}. */")
+            for line in block_comment(f"Enumeration {enum.name}.", self.note(enum.name)):
+                out.line(line)
             out.line(f"typedef {names.scalar(enum.type)} {type_name};")
             signed = enum.type.startswith("i")
             for member, value in enum.values.items():
@@ -286,15 +320,19 @@ class CModel:
         name = names.tname(item.name)
         if item.condition is not None:
             out.line(f"#if {names.condition(item.condition)}")
-        out.line(f"/** {_description(item.description, f'{kind} {item.name}.')} */")
+        defined = f"Defined in {self._source_text(item)} ({item.source.pointer})."
+        text = comment_text(item.description or f"{kind} {item.name}.")
+        for line in block_comment(text, [defined, *self.note(item.name)]):
+            out.line(line)
         out.line(f"typedef struct {name} {{")
         out.indent()
         if all(member.condition is not None for member in self._members(item)):
             out.line("uint8_t unused_; /**< Placeholder: a C struct needs a member. */")
         for field in self._members(item):
-            doc = _description(field.description, field.name)
+            doc = comment_text(field.description or field.name)
             if field.units:
-                doc += f" [{field.units}]"
+                doc += f" [{comment_text(field.units)}]"
+            doc += f" ({self._source_text(field)})"
             self.conditional(out, field, [f"{names.member_declaration(field)} /**< {doc} */"])
         out.dedent()
         out.line(f"}} {name};")
@@ -385,7 +423,10 @@ class CModel:
         type_name = names.tname(item.name)
         out.line(f"/** Sets @p value to the defaults of {item.name}. */")
         out.line(f"void {names.function(item.name, 'init')}({type_name} *value);")
-        out.line("/** Checks ranges, enum values and element counts of @p value. */")
+        out.line(
+            "/** Checks the ranges and enum values of @p value, not that its counts fit their "
+            "arrays. */"
+        )
         out.line(f"wf_status {names.function(item.name, 'validate')}(const {type_name} *value);")
         if self.has_codec_functions(item):
             out.line("/** Appends the wire form of @p value to @p encoder. */")

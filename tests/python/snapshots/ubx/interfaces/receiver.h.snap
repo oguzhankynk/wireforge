@@ -142,7 +142,13 @@ wf_status gnss_ubx_receiver_MonVer_default_raw(const gnss_ubx_receiver_handler *
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status gnss_ubx_receiver_dispatch_frame(const gnss_ubx_receiver_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: UBX-001, UBX-002, UBX-003, UBX-004; LLR-receiver.header.sync.CONST,
+ * LLR-receiver.trailer.checksum.CHECKSUM, LLR-receiver.FRAME_ENCODE, LLR-receiver.FRAME_SYNC,
+ * LLR-receiver.FRAME_LENGTH, LLR-receiver.FRAME_RESYNC, LLR-receiver.FRAME_MAX,
+ * LLR-receiver.DISPATCH, LLR-receiver.DISPATCH_UNKNOWN, LLR-receiver.RAW
+ */
 typedef struct gnss_ubx_receiver_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[gnss_ubx_receiver_RX_BUFFER_BYTES]; /**< Received bytes. */

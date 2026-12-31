@@ -19,7 +19,10 @@ struct wf_encoder;
 struct wf_decoder;
 struct wf_encoding;
 
-/** Enumeration SensorState. */
+/**
+ * Enumeration SensorState.
+ * Requirements: LLR-SensorState.VALUES
+ */
 typedef uint8_t demo_telemetry_SensorState;
 #define demo_telemetry_SensorState_off ((demo_telemetry_SensorState)(0U))
 #define demo_telemetry_SensorState_warming ((demo_telemetry_SensorState)(1U))
@@ -28,11 +31,15 @@ typedef uint8_t demo_telemetry_SensorState;
 /** true when @p value is a member of SensorState. */
 bool demo_telemetry_SensorState_is_valid(demo_telemetry_SensorState value);
 
-/** Three-axis sample. */
+/**
+ * Three-axis sample.
+ * Defined in project.yaml:34 (/types/Vec3).
+ * Requirements: LLR-Vec3.LAYOUT, LLR-Vec3.x.DEFAULT, LLR-Vec3.y.DEFAULT, LLR-Vec3.z.DEFAULT
+ */
 typedef struct demo_telemetry_Vec3 {
-    float x; /**< x */
-    float y; /**< y */
-    float z; /**< z */
+    float x; /**< x (project.yaml:37) */
+    float y; /**< y (project.yaml:38) */
+    float z; /**< z (project.yaml:39) */
 } demo_telemetry_Vec3;
 
 /** Smallest encoded size of Vec3 in bytes. */
@@ -43,20 +50,28 @@ typedef struct demo_telemetry_Vec3 {
 
 /** Sets @p value to the defaults of Vec3. */
 void demo_telemetry_Vec3_init(demo_telemetry_Vec3 *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_telemetry_Vec3_validate(const demo_telemetry_Vec3 *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_telemetry_Vec3_encode(const demo_telemetry_Vec3 *value, struct wf_encoder *encoder);
 /** Reads @p value from @p decoder. */
 void demo_telemetry_Vec3_decode(demo_telemetry_Vec3 *value, struct wf_decoder *decoder);
 
-/** Periodic sensor sample. */
+/**
+ * Periodic sensor sample.
+ * Defined in project.yaml:42 (/messages/SensorReading).
+ * Requirements: HLR-SNS-001, HLR-SNS-004; LLR-SensorReading.LAYOUT, LLR-SensorReading.SIZE,
+ * LLR-SensorReading.TRUNCATED, LLR-SensorReading.TRAILING, LLR-SensorReading.sensorId.DEFAULT,
+ * LLR-SensorReading.sensorId.RANGE, LLR-SensorReading.state.DEFAULT, LLR-SensorReading.state.ENUM,
+ * LLR-SensorReading.temperature.DEFAULT, LLR-SensorReading.temperature.RANGE,
+ * LLR-SensorReading.sampleCount.RANGE, LLR-SensorReading.samples.COUNT
+ */
 typedef struct demo_telemetry_SensorReading {
-    uint8_t sensorId; /**< sensorId */
-    demo_telemetry_SensorState state; /**< state */
-    float temperature; /**< temperature [degC] */
-    demo_telemetry_Vec3 accel; /**< accel */
-    uint16_t samples[4U]; size_t samples_count; /**< samples */
+    uint8_t sensorId; /**< sensorId (project.yaml:47) */
+    demo_telemetry_SensorState state; /**< state (project.yaml:48) */
+    float temperature; /**< temperature [degC] (project.yaml:49) */
+    demo_telemetry_Vec3 accel; /**< accel (project.yaml:50) */
+    uint16_t samples[4U]; size_t samples_count; /**< samples (project.yaml:52) */
 } demo_telemetry_SensorReading;
 
 /** Smallest encoded size of SensorReading in bytes. */
@@ -67,7 +82,7 @@ typedef struct demo_telemetry_SensorReading {
 
 /** Sets @p value to the defaults of SensorReading. */
 void demo_telemetry_SensorReading_init(demo_telemetry_SensorReading *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_telemetry_SensorReading_validate(const demo_telemetry_SensorReading *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_telemetry_SensorReading_encode(const demo_telemetry_SensorReading *value, struct wf_encoder *encoder);
@@ -84,7 +99,10 @@ wf_status demo_telemetry_SensorReading_deserialize(const uint8_t *payload, size_
 /** The same with an explicit encoding. */
 wf_status demo_telemetry_SensorReading_deserialize_with(const uint8_t *payload, size_t size, demo_telemetry_SensorReading *value, const struct wf_encoding *encoding);
 
-/** Checksum frameCrc (crc32) over [data, data + length). */
+/**
+ * Checksum frameCrc (crc32) over [data, data + length).
+ * Requirements: HLR-SNS-005; LLR-frameCrc.ALGORITHM
+ */
 uint64_t demo_telemetry_checksum_frameCrc(const uint8_t *data, size_t length);
 
 #endif /* BASIC_TELEMETRY_MODEL_H */
