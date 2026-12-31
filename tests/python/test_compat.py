@@ -655,6 +655,108 @@ def test_a_removal_says_what_to_do_with_the_project_version(
     assert advice.format(tmp_path / "new" / "project.yaml") in str(report.advice)
 
 
+def _byte_header(*, bits: bool) -> dict[str, Any]:
+    """Return an interface without a field wider than a byte in its header."""
+    extra: list[dict[str, Any]] = [{"name": "hop", "type": "u8"}]
+    if bits:
+        extra = [{"name": "hi", "type": "u8", "bits": 4}, {"name": "lo", "type": "u8", "bits": 4}]
+    return {
+        "set": ["interfaces", "fixed", "header", "fields"],
+        "value": [{"name": "id", "type": "u8", "role": "message_id"}, *extra],
+    }
+
+
+OWN_ORDER: list[dict[str, Any]] = [
+    {"set": ["messages", name, key], "value": value}
+    for name in ("Status", "Command", "Blob")
+    for key, value in (("endian", "big"), ("bit_order", "msb_first"))
+]
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+@pytest.mark.parametrize("path", [["interfaces", "main", "endian"], ["defaults", "endian"]])
+def test_the_byte_order_of_header_and_trailer_is_compared(
+    tmp_path: Path, path: list[str], *, renamed: bool
+) -> None:
+    patch: list[dict[str, Any]] = [{"set": path, "value": "little"}]
+    patch += _renamed(BASE, "main", "serial") if renamed else []
+    name = "serial" if renamed else "main"
+    if renamed and path[0] == "interfaces":
+        patch = [*patch[1:], {"set": ["interfaces", name, "endian"], "value": "little"}]
+    reports = _reports(tmp_path, OWN_ORDER, [*OWN_ORDER, *patch])
+    report = reports[name]
+    assert report.renamed_from == ("main" if renamed else None)
+    breaking = {str(change) for change in report.changes if change.severity == "breaking"}
+    assert breaking == {
+        f"breaking: interface {name} / {part}: endian big -> little"
+        for part in ("header", "trailer")
+    }
+    assert reports["raw"].changes == [], "no header and no trailer"
+    assert reports["fixed"].changes == [], "a header of one byte"
+
+
+@pytest.mark.parametrize(
+    ("bits", "key", "value", "expected"),
+    [
+        (True, "bit_order", "lsb_first", ["header: bit_order msb_first -> lsb_first"]),
+        (True, "endian", "little", []),
+        (False, "bit_order", "lsb_first", []),
+    ],
+)
+def test_an_order_without_an_effect_on_the_header_is_not_reported(
+    tmp_path: Path, *, bits: bool, key: str, value: str, expected: list[str]
+) -> None:
+    base = [*OWN_ORDER, _byte_header(bits=bits)]
+    change = {"set": ["interfaces", "fixed", key], "value": value}
+    report = _reports(tmp_path, base, [*base, change])["fixed"]
+    assert [str(item) for item in report.changes] == [
+        f"breaking: interface fixed / {text}" for text in expected
+    ]
+
+
+def _conditional(condition: str | None) -> dict[str, Any]:
+    entry: dict[str, Any] = {"name": "Command"}
+    if condition is not None:
+        entry["if"] = condition
+    return {"set": ["interfaces", "main", "messages", 1], "value": entry}
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ("LIMIT == 100", "LIMIT == 1", ["breaking: interface main / message Command: removed"]),
+        (None, "MAX_ITEMS > 2", ["breaking: interface main / message Command: removed [small]"]),
+        ("MAX_ITEMS > 2", None, ["compatible: interface main / message Command: added [small]"]),
+        ("MAX_ITEMS > 2", "MAX_ITEMS > 3", []),
+        ("LIMIT == 1", "LIMIT == 2", []),
+    ],
+)
+def test_the_condition_of_a_message_is_evaluated_per_profile(
+    tmp_path: Path, old: str | None, new: str | None, expected: list[str]
+) -> None:
+    report = _between(tmp_path, [_conditional(old)], [_conditional(new)])
+    assert [str(change) for change in report.changes] == expected
+
+
+def test_the_condition_in_the_definition_of_a_message_counts(tmp_path: Path) -> None:
+    gone = {"set": ["messages", "Command", "if"], "value": "MAX_ITEMS > 2"}
+    changes = _reports(tmp_path, [], [gone])["main"].changes
+    assert [str(change) for change in changes] == [
+        "breaking: interface main / message Command: removed [small]"
+    ]
+    (tmp_path / "next").mkdir()
+    base = _without_interfaces()
+    changes = _reports(tmp_path / "next", base, [*base, gone])[LOOSE].changes
+    assert [str(change) for change in changes] == ["breaking: message Command: removed [small]"]
+
+
+def test_a_message_that_no_profile_sends_is_still_compared(tmp_path: Path) -> None:
+    never = _conditional("LIMIT == 1")
+    report = _between(tmp_path, [never], [never, WIDER])
+    assert report.required_bump == "major"
+    assert "field op: wire layout changed" in str(report.changes[0])
+
+
 def test_an_unknown_interface_is_an_error(tmp_path: Path) -> None:
     old, new = _write(tmp_path / "old", []), _write(tmp_path / "new", [])
     reports, issues = compat.compare_paths(old, new, ["mian"])
