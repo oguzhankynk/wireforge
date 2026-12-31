@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from wireforge.model import Project
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+SCALING = EXAMPLES.parent / "tests" / "models" / "scaling"
 BASIC = EXAMPLES / "01_basic_telemetry"
 AVIONICS = EXAMPLES / "02_multi_interface_avionics"
 EDGE = EXAMPLES / "03_edge_cases"
@@ -119,6 +120,29 @@ def test_exports() -> None:
     assert crc["role"] == "checksum crc16ccitt"
     data = json.loads(layout.to_json(report))
     assert data["profiles"][1]["interfaces"][1]["link_ram"] == 768
+
+
+def test_scaling_is_reported_apart_from_the_byte_offsets() -> None:
+    report = layout.analyze(_project(SCALING))
+    message = report.profiles[0].messages[0]
+    temperature = _row(message, "temperature")
+    assert (temperature.scale, temperature.scale_offset) == (0.01, 20)
+    assert (temperature.offset_min, temperature.offset_max) == (0, 0)
+    assert (_row(message, "pressure").scale_offset, _row(message, "counter").scale) == (None, None)
+    text = layout.to_markdown(report)
+    assert "| Scaling | Units |" in text
+    assert "| raw * 0.01 + 20 | degC |" in text
+    assert "| raw * 0.1 |" in text
+    assert "| raw + 1000 |" in text
+    assert "| raw * 0.5 - 20 | degC |" in text, "a negative offset, in a nested struct"
+    assert "| b | i8 | 0 | 1 | 7..4 |  |  |  |  |  | raw * -2 + 1 |" in text, "a bit-field"
+    rows = {row["path"]: row for row in csv.DictReader(io.StringIO(layout.to_csv(report)))}
+    assert (rows["temperature"]["scale"], rows["temperature"]["scale_offset"]) == ("0.01", "20")
+    assert (rows["pressure"]["scale"], rows["pressure"]["scale_offset"]) == ("0.1", "")
+    assert layout.CSV_COLUMNS[-3:] == ("description", "scale", "scale_offset"), "new ones go last"
+    fields = json.loads(layout.to_json(report))["profiles"][0]["messages"][0]["fields"]
+    assert (fields[0]["scale"], fields[0]["scale_offset"]) == (0.01, 20)
+    assert fields[1]["scale_offset"] is None
 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
