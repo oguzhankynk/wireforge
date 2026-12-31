@@ -138,7 +138,7 @@ Kaitai Struct. [How WireForge compares](../COMPARISON.md) says what each is good
 "Old" is the program built from the previous version. The table assumes strict receivers, which check the length, the
 ranges and the enum values. The results come from encoding a frame with one version and decoding it with the other.
 For these runs `status` was an enum with two values. The last column is what `wireforge compat` asks for
-(version 0.5.1; the tool is introduced below).
+(version 0.6.0; the tool is introduced below).
 
 | Change | New sender, old receiver | Old sender, new receiver | Bump |
 |---|---|---|---|

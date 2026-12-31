@@ -73,7 +73,7 @@ Development: see CONTRIBUTING.md (`pip install -e ".[dev]"`, `cmake --preset dev
 pull request and runs the generated tests (docs/integration/github_actions.md):
 
 ```yaml
-- uses: oguzhankynk/wireforge@v0.5.1
+- uses: oguzhankynk/wireforge@v0.6.0
   with: { project: icd }
 ```
 
