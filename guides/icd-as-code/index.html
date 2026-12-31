@@ -1,0 +1,2367 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Keep the ICD as one reviewed text file in git, generate the code and the document from it, and let CI stop most layout changes without a new version.">
+      
+      
+      
+        <link rel="canonical" href="https://oguzhankynk.github.io/wireforge/guides/icd-as-code/">
+      
+      
+        <link rel="prev" href="../wireshark-custom-protocol/">
+      
+      
+        <link rel="next" href="../do178c-code-generator/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+    
+      
+        <title>How to manage an interface control document (ICD) as code - WireForge</title>
+      
+    
+
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WireForge">
+  <meta property="og:title" content="Manage an ICD as code - WireForge">
+  <meta property="og:description" content="Keep the ICD as one reviewed text file in git, generate the code and the document from it, and let CI stop most layout changes without a new version.">
+  <meta property="og:url" content="https://oguzhankynk.github.io/wireforge/guides/icd-as-code/">
+  <meta name="twitter:card" content="summary">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#how-to-manage-an-interface-control-document-icd-as-code" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="WireForge" class="md-header__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            WireForge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              How to manage an interface control document (ICD) as code
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark theme"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark theme" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light theme"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light theme" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="WireForge" class="md-nav__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    WireForge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/01_install_first_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and the first project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/02_web_ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. The web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/03_your_own_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Your own protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/04_use_the_code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Use the code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/05_on_a_microcontroller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. On a microcontroller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/06_tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/07_versions_and_ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Versions and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/08_wireshark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/09_ai_agents_mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. AI agents (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/10_team_server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Team server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/11_documents_and_evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Documents and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/12_a_system_of_units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. A system of units
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serial-protocol-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design a serial protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialize-c-struct/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serialize a C struct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wireshark-custom-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode it in Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage an ICD as code
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage an ICD as code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-goes-wrong-with-an-icd-in-word-or-excel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What goes wrong with an ICD in Word or Excel?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-must-a-message-icd-contain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What must a message ICD contain?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-i-do-this-without-special-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do I do this without special tools?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-changes-break-the-other-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which changes break the other side?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-should-i-version-an-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How should I version an interface?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-i-start-from-an-existing-spreadsheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do I start from an existing spreadsheet?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-about-people-who-want-a-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What about people who want a document?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-this-approach-not-solve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does this approach not solve?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-the-literature-say" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does the literature say?
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do178c-code-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code generators and DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../COMPARISON/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SCHEMA_SPEC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Definition format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CLI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODEGEN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generated code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../RUNTIME/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LAYOUT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layout analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../IMPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../UI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SERVER/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../MCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../WIRESHARK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assurance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Assurance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LIFECYCLE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lifecycle documents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DO178C/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SAFETY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Safety
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODING_RULES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DECISIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-goes-wrong-with-an-icd-in-word-or-excel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What goes wrong with an ICD in Word or Excel?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-must-a-message-icd-contain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What must a message ICD contain?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-i-do-this-without-special-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do I do this without special tools?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-changes-break-the-other-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which changes break the other side?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-should-i-version-an-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How should I version an interface?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-i-start-from-an-existing-spreadsheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do I start from an existing spreadsheet?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-about-people-who-want-a-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What about people who want a document?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-this-approach-not-solve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does this approach not solve?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-the-literature-say" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does the literature say?
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="how-to-manage-an-interface-control-document-icd-as-code">How to manage an interface control document (ICD) as code</h1>
+<p>Keep the interface control document (ICD) as one structured text file in version control, and generate the readable
+document, the code and the tests from it. Every change is then a reviewed diff, and a check in CI stops most changes
+of layout or range that have no new version. A change of meaning still needs a human reviewer.</p>
+<p>This page is about <strong>software message interfaces</strong>: the bytes that two programs exchange over a serial line, a bus or
+a network. Mechanical and electrical ICDs (connectors, pinouts, loads) need other tools.</p>
+<h2 id="what-goes-wrong-with-an-icd-in-word-or-excel">What goes wrong with an ICD in Word or Excel?</h2>
+<p>The document is in one place and the code in another, and people keep them equal by hand. Someone changes a field in
+the code and not in the document, or a new revision of the document reaches only one of the two teams. Both sides then
+pass their own tests and fail together.</p>
+<p>"As code" changes three things:</p>
+<ol>
+<li><strong>One source.</strong> A text file (CSV, YAML, XML) holds the definition. Nobody edits what is generated from it.</li>
+<li><strong>Review.</strong> A change is a pull request, seen by both sides before it is merged.</li>
+<li><strong>A check.</strong> CI regenerates the outputs, compares the definition with the previous version and runs the tests.</li>
+</ol>
+<h2 id="what-must-a-message-icd-contain">What must a message ICD contain?</h2>
+<p>The example is a sensor node that sends one message, <code>Reading</code>, over a UART.</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Field</th>
+<th>Type</th>
+<th>Raw range</th>
+<th>Unit and scaling</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>node</td>
+<td>u8</td>
+<td>1..32</td>
+<td>none</td>
+<td>sensor node number</td>
+</tr>
+<tr>
+<td>1</td>
+<td>time_ms</td>
+<td>u32</td>
+<td>full</td>
+<td>1 ms per count</td>
+<td>time since power-on</td>
+</tr>
+<tr>
+<td>5</td>
+<td>temperature</td>
+<td>i16</td>
+<td>-4000..12500</td>
+<td>0.01 degC per count</td>
+<td>air temperature</td>
+</tr>
+<tr>
+<td>7</td>
+<td>status</td>
+<td>u8</td>
+<td>full</td>
+<td>none</td>
+<td>0 = ok, other values are fault codes</td>
+</tr>
+</tbody>
+</table>
+<p>That is only part of an ICD. Check yours against this:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>In the example</th>
+<th>What goes wrong without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Offset and size</td>
+<td>table above, no padding, 8 bytes</td>
+<td>one side sends its compiler's padding, and later fields shift</td>
+</tr>
+<tr>
+<td>Type and sign</td>
+<td><code>i16</code>, two's complement</td>
+<td>-1 degC (raw -100) is read as 654.36 degC</td>
+</tr>
+<tr>
+<td>Byte order</td>
+<td>little-endian, also for the CRC</td>
+<td>2150 is read as 26120</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>-4000..12500, others are rejected</td>
+<td>each side invents its own limits, or has none</td>
+</tr>
+<tr>
+<td>Unit</td>
+<td>degC</td>
+<td>the bytes are right and the number is wrong</td>
+</tr>
+<tr>
+<td>Scaling</td>
+<td>raw x 0.01</td>
+<td>a factor of 10 or 100 that can look plausible</td>
+</tr>
+<tr>
+<td>Framing</td>
+<td>sync <code>AA 55</code>, length (payload bytes only), message id 0x01</td>
+<td>the receiver cannot find the start or the end</td>
+</tr>
+<tr>
+<td>CRC</td>
+<td>poly 0x1021, init 0xFFFF, check value 0x29B1, over header and payload with the sync bytes</td>
+<td>every frame is rejected, although both CRC routines are "correct"</td>
+</tr>
+<tr>
+<td>Timing</td>
+<td>sent once per second</td>
+<td>the receiver cannot choose a timeout or a buffer size</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>interface 1.0.0</td>
+<td>nobody can say which definition a unit was built from</td>
+</tr>
+</tbody>
+</table>
+<p>Add one complete frame in hex. For node 3, time 123456 ms, 21.50 degC and status 1 it is
+<code>AA 55 08 01 03 40 E2 01 00 66 08 01 C7 6B</code>. The guide
+<a href="../serial-protocol-design/">How to design a binary protocol for a serial (UART) link</a> explains the choices behind this
+frame.</p>
+<h2 id="how-do-i-do-this-without-special-tools">How do I do this without special tools?</h2>
+<p>A CSV file, a short script and CI are already a large improvement. Take the table as <code>reading.csv</code>:</p>
+<div class="highlight"><pre><span></span><code>name,id,field,type,min,max,default,units,description
+Reading,0x01,node,u8,1,32,1,,Sensor node number
+Reading,,time_ms,u32,,,,ms,Time since power-on
+Reading,,temperature,i16,-4000,12500,,0.01 degC,Air temperature
+Reading,,status,u8,,,,,0 = ok; other values are fault codes
+</code></pre></div>
+<p>This script, <code>icd.py</code>, writes a Markdown document and a C header from it:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+
+<span class="n">SIZES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"u8"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"i8"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"u16"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"i16"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"u32"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"i32"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}</span>
+<span class="n">doc</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"| Message | Id | Field | Offset | Type | Range | Unit | Description |"</span><span class="p">,</span> <span class="s2">"|---|---|---|---|---|---|---|---|"</span><span class="p">]</span>
+<span class="n">header</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"/* Generated by icd.py from reading.csv. Do not edit. */"</span><span class="p">,</span> <span class="s2">"#ifndef ICD_H"</span><span class="p">,</span> <span class="s2">"#define ICD_H"</span><span class="p">,</span> <span class="s2">""</span><span class="p">]</span>
+<span class="n">offsets</span> <span class="o">=</span> <span class="p">{}</span>
+
+<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"reading.csv"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8-sig"</span><span class="p">)</span> <span class="k">as</span> <span class="n">table</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">field</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"field"</span><span class="p">]</span>
+        <span class="n">offset</span> <span class="o">=</span> <span class="n">offsets</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">offsets</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">offset</span> <span class="o">+</span> <span class="n">SIZES</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]]</span>          <span class="c1"># an unknown type stops the script</span>
+        <span class="n">limits</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"min"</span><span class="p">]</span><span class="si">}</span><span class="s1">..</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"max"</span><span class="p">]</span><span class="si">}</span><span class="s1">'</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"min"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">row</span><span class="p">[</span><span class="s2">"max"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span>
+            <span class="n">header</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'#define </span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s1">_ID </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="si">}</span><span class="s1">u'</span><span class="p">)</span>
+        <span class="n">doc</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'| </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> | </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="si">}</span><span class="s1"> | </span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s1"> | </span><span class="si">{</span><span class="n">offset</span><span class="si">}</span><span class="s1"> | </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span><span class="si">}</span><span class="s1"> | </span><span class="si">{</span><span class="n">limits</span><span class="si">}</span><span class="s1"> '</span>
+                   <span class="sa">f</span><span class="s1">'| </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span><span class="si">}</span><span class="s1"> | </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span><span class="si">}</span><span class="s1"> |'</span><span class="p">)</span>
+        <span class="n">header</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#define </span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_OFFSET </span><span class="si">{</span><span class="n">offset</span><span class="si">}</span><span class="s2">u"</span><span class="p">)</span>
+
+<span class="n">header</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"#define </span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_SIZE </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">u"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="n">offsets</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
+<span class="n">header</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"#endif"</span><span class="p">]</span>
+<span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">lines</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"icd.md"</span><span class="p">,</span> <span class="n">doc</span><span class="p">),</span> <span class="p">(</span><span class="s2">"icd.h"</span><span class="p">,</span> <span class="n">header</span><span class="p">)):</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div>
+<p>The header it writes:</p>
+<div class="highlight"><pre><span></span><code><span class="cm">/* Generated by icd.py from reading.csv. Do not edit. */</span>
+<span class="cp">#ifndef ICD_H</span>
+<span class="cp">#define ICD_H</span>
+
+<span class="cp">#define READING_ID 0x01u</span>
+<span class="cp">#define READING_NODE_OFFSET 0u</span>
+<span class="cp">#define READING_TIME_MS_OFFSET 1u</span>
+<span class="cp">#define READING_TEMPERATURE_OFFSET 5u</span>
+<span class="cp">#define READING_STATUS_OFFSET 7u</span>
+<span class="cp">#define READING_SIZE 8u</span>
+
+<span class="cp">#endif</span>
+</code></pre></div>
+<p>Commit the outputs too, and run this in CI. It fails when the script fails, or when an output is missing from git or
+no longer matches the table:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>icd.py<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">test</span><span class="w"> </span>-z<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>status<span class="w"> </span>--porcelain<span class="w"> </span>--ignored<span class="w"> </span>--<span class="w"> </span>icd.md<span class="w"> </span>icd.h<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>The table has no place for framing, CRC and timing. Write them in a text file next to it. Then put a few complete
+frames in the repository and let the tests of both teams decode them. You still have to write the encoder and decoder,
+the range checks, the CRC and the comparison of two versions.</p>
+<p>Before you invent a format, check whether an existing one fits: DBC for CAN, MAVLink XML, Protocol Buffers, ASN.1 or
+Kaitai Struct. <a href="../../COMPARISON/">How WireForge compares</a> says what each is good at.</p>
+<h2 id="which-changes-break-the-other-side">Which changes break the other side?</h2>
+<p>"Old" is the program built from the previous version. The table assumes strict receivers, which check the length, the
+ranges and the enum values. The results come from encoding a frame with one version and decoding it with the other.
+For these runs <code>status</code> was an enum with two values. The last column is what <code>wireforge compat</code> asks for
+(version 0.5.1; the tool is introduced below).</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>New sender, old receiver</th>
+<th>Old sender, new receiver</th>
+<th>Bump</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Append a field</td>
+<td>rejected, 1 byte too many</td>
+<td>rejected, 1 byte too few</td>
+<td>major</td>
+</tr>
+<tr>
+<td>Append a field, old receiver ignores extra bytes</td>
+<td>works, field not seen</td>
+<td>rejected, 1 byte too few</td>
+<td>minor</td>
+</tr>
+<tr>
+<td>Remove a field</td>
+<td>rejected, too short or a value out of range</td>
+<td>rejected, too long or a value out of range</td>
+<td>major</td>
+</tr>
+<tr>
+<td>Widen a field (u32 to u64)</td>
+<td>rejected, 4 bytes too many</td>
+<td>rejected, too short</td>
+<td>major</td>
+</tr>
+<tr>
+<td>Reorder two fields</td>
+<td><strong>accepted with wrong values</strong>, or rejected if one falls outside its range</td>
+<td><strong>the same</strong></td>
+<td>major</td>
+</tr>
+<tr>
+<td>Narrow a range</td>
+<td>works</td>
+<td>rejected when the value is outside the new range</td>
+<td>major</td>
+</tr>
+<tr>
+<td>Widen a range</td>
+<td>rejected when the value is outside the old range</td>
+<td>works</td>
+<td>major</td>
+</tr>
+<tr>
+<td>New enum value</td>
+<td>rejected when the new value is sent</td>
+<td>works</td>
+<td>major</td>
+</tr>
+<tr>
+<td>New message</td>
+<td>unknown id, other messages work</td>
+<td>works, the message never comes</td>
+<td>minor</td>
+</tr>
+<tr>
+<td>New scale, declared in the definition</td>
+<td><strong>accepted, wrong by the factor</strong></td>
+<td><strong>accepted, wrong by the factor</strong></td>
+<td>major</td>
+</tr>
+<tr>
+<td>New unit, only the text changes</td>
+<td><strong>accepted, wrong meaning</strong></td>
+<td><strong>accepted, wrong meaning</strong></td>
+<td>patch</td>
+</tr>
+</tbody>
+</table>
+<p>A receiver that does not check the length can accept a widened or shortened frame and read wrong values from it. Look
+at what the other side's code does before you rely on "rejected".</p>
+<p>The bold cells are dangerous: no error appears. In the reordered frame, the old receiver read a time
+of 3795847270 ms and a temperature of 0.01 degC, with a correct CRC.</p>
+<div class="admonition warning">
+<p class="admonition-title">What a tool cannot see</p>
+<p>A tool compares layouts, limits and names. It does not know what a value means. When we changed the description of
+<code>time_ms</code> from time since power-on to time since the last clock sync, <code>compat</code> called it documentation. It did the
+same for a unit text that went from <code>cdegC</code> to <code>cdegF</code>. Two neighbouring fields of the same type that swap places
+are reported as two renames, a minor change.</p>
+</div>
+<p>In the second row, "minor" speaks for the old receivers only. A new receiver still rejects the short message of an old
+sender, so update the senders first. If units both send and receive the message, no order works: define a new message.</p>
+<h2 id="how-should-i-version-an-interface">How should I version an interface?</h2>
+<p>Give <strong>each interface</strong> its own version.</p>
+<ul>
+<li><strong>Major:</strong> the other side must change. <strong>Minor:</strong> old programs go on working. <strong>Patch:</strong> only the text changed.</li>
+<li>A change of meaning is a major change even when no byte moves. Better still, use a new message id, so that
+  an old program cannot misread the bytes.</li>
+<li><strong>Approval:</strong> one owner per interface, and a reviewer from every side that uses it. NASA's Systems Engineering
+  Handbook asks for <a href="https://www.nasa.gov/reference/6-3-interface-management/">unanimous approval</a> where an interface needs
+  the approval of all sides. GitHub and GitLab can require reviewers for a file.</li>
+<li><strong>In the field:</strong> tag each release, compile the version into the program, and send it in a start-up message or in
+  the answer to a version query.</li>
+</ul>
+<p>With several units and interfaces, use one file per interface and list the units that take part in it.</p>
+<h2 id="how-do-i-start-from-an-existing-spreadsheet">How do I start from an existing spreadsheet?</h2>
+<p>Rename the columns to the <a href="../../IMPORT/">names the importer expects</a> and save the sheet as CSV, with commas, not
+semicolons, and without a byte order mark. Or import the <code>.xlsx</code> file directly, which needs
+<code>pip install "wireforge[import]"</code>. Make the first pull request the review of what was missing.</p>
+<p>The examples from here on use WireForge, which generates C99 or C++17 code, tests and documents from such a
+definition. It is free for development, evaluation and CI; production use needs a commercial license. The generated
+code and its runtime are MIT.</p>
+<p><div class="highlight"><pre><span></span><code>wireforge<span class="w"> </span>import-icd<span class="w"> </span>reading.csv<span class="w"> </span>icd<span class="w"> </span>--name<span class="w"> </span>sensor_node<span class="w"> </span>--endian<span class="w"> </span>little
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>imported reading.csv into icd/project.yaml
+</code></pre></div></p>
+<p>The message in <code>icd/project.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">messages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">Reading</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x01</span>
+<span class="w">    </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">node</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> min</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> max</span><span class="p">:</span><span class="w"> </span><span class="nv">32</span><span class="p p-Indicator">,</span><span class="nt"> default</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> description</span><span class="p">:</span><span class="w"> </span><span class="nv">Sensor node number</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">time_ms</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u32</span><span class="p p-Indicator">,</span><span class="nt"> units</span><span class="p">:</span><span class="w"> </span><span class="nv">ms</span><span class="p p-Indicator">,</span><span class="nt"> description</span><span class="p">:</span><span class="w"> </span><span class="nv">Time since power-on</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">temperature</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">i16</span><span class="p p-Indicator">,</span><span class="nt"> min</span><span class="p">:</span><span class="w"> </span><span class="nv">-4000</span><span class="p p-Indicator">,</span><span class="nt"> max</span><span class="p">:</span><span class="w"> </span><span class="nv">12500</span><span class="p p-Indicator">,</span><span class="nt"> units</span><span class="p">:</span><span class="w"> </span><span class="nv">0.01 degC</span><span class="p p-Indicator">,</span><span class="nt"> description</span><span class="p">:</span><span class="w"> </span><span class="nv">Air temperature</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">status</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> description</span><span class="p">:</span><span class="w"> </span><span class="nv">0 = ok; other values are fault codes</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p>The table has no framing, no CRC and no rate. Add the checksum above <code>messages:</code> and
+the interface at the end of the file:</p>
+<p><div class="highlight"><pre><span></span><code><span class="nt">checksums</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">crc16</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> algo</span><span class="p">:</span><span class="w"> </span><span class="nv">crc</span><span class="p p-Indicator">,</span><span class="nt"> width</span><span class="p">:</span><span class="w"> </span><span class="nv">16</span><span class="p p-Indicator">,</span><span class="nt"> poly</span><span class="p">:</span><span class="w"> </span><span class="nv">0x1021</span><span class="p p-Indicator">,</span><span class="nt"> init</span><span class="p">:</span><span class="w"> </span><span class="nv">0xFFFF</span><span class="p p-Indicator">,</span><span class="nt"> refin</span><span class="p">:</span><span class="w"> </span><span class="nv">false</span><span class="p p-Indicator">,</span><span class="nt"> refout</span><span class="p">:</span><span class="w"> </span><span class="nv">false</span><span class="p p-Indicator">,</span><span class="nt"> xorout</span><span class="p">:</span><span class="w"> </span><span class="nv">0x0000</span><span class="p p-Indicator">,</span><span class="nt"> check</span><span class="p">:</span><span class="w"> </span><span class="nv">0x29B1</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="nt">interfaces</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">uart</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"1.0.0"</span>
+<span class="w">    </span><span class="nt">direction</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">both</span>
+<span class="w">    </span><span class="nt">header</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">sync</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u16</span><span class="p p-Indicator">,</span><span class="nt"> const</span><span class="p">:</span><span class="w"> </span><span class="nv">0x55AA</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">sync</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">length</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">payload_length</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">msg_id</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">message_id</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">trailer</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">crc</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u16</span><span class="p p-Indicator">,</span><span class="nt"> checksum</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> use</span><span class="p">:</span><span class="w"> </span><span class="nv">crc16</span><span class="p p-Indicator">,</span><span class="nt"> covers</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">header_and_payload</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">framing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> kind</span><span class="p">:</span><span class="w"> </span><span class="nv">sync_length</span><span class="p p-Indicator">,</span><span class="nt"> max_frame_size</span><span class="p">:</span><span class="w"> </span><span class="nv">32</span><span class="p p-Indicator">,</span><span class="nt"> resync</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">messages</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Reading</span><span class="p p-Indicator">]</span>
+</code></pre></div></p>
+<div class="admonition warning">
+<p class="admonition-title">Two ways past the check</p>
+<p>Versions are compared per interface, by name. Before the project has an interface, <code>wireforge compat</code> prints nothing
+and exits with 0, and <code>wireforge ci</code> reports "passed" with the note "No interface in common". A renamed interface
+counts as one removed and one added: both commands pass, and changes inside it are not listed. Rename in a pull
+request of its own.</p>
+</div>
+<p>We also turned <code>0.01 degC</code> into <code>scale: 0.01</code> with <code>units: degC</code>, because a change of <code>scale</code> is reported as breaking
+and a change of the unit text is not. The rate goes into the description of the message; the format has no field for
+it. Keep a copy to compare with (<code>cp -r icd v1</code>).</p>
+<p>Later, a pull request adds a humidity field. This is the <code>git diff</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="gu">@@ -15,10 +15,11 @@ messages:</span>
+<span class="w"> </span>      - { name: time_ms, type: u32, units: ms, description: Time since power-on }
+<span class="w"> </span>      - { name: temperature, type: i16, min: -4000, max: 12500, units: degC, scale: 0.01, description: 'Air temperature, 0.01 degC per count' }
+<span class="w"> </span>      - { name: status, type: u8, description: 0 = ok; other values are fault codes }
+<span class="gi">+      - { name: humidity, type: u8, max: 100, units: "%", description: Relative humidity }</span>
+
+<span class="w"> </span>interfaces:
+<span class="w"> </span>  uart:
+<span class="gd">-    version: "1.0.0"</span>
+<span class="gi">+    version: "2.0.0"</span>
+<span class="w"> </span>    direction: both
+<span class="w"> </span>    header:
+<span class="w"> </span>      fields:
+</code></pre></div>
+<p>Without the new version number the check fails:</p>
+<p><div class="highlight"><pre><span></span><code>wireforge<span class="w"> </span>compat<span class="w"> </span>v1<span class="w"> </span>icd
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>interface uart: 1.0.0 -&gt; 1.0.0, 1 change(s), requires major bump: VERSION BUMP TOO SMALL
+  breaking: interface uart / message Reading / field humidity: field appended; old receivers reject the extra bytes (allow_trailing_bytes is false)
+</code></pre></div></p>
+<p>With version 2.0.0 the first line ends in <code>requires major bump: OK</code>. In CI,
+<code>wireforge ci icd --base &lt;revision&gt; --test</code> makes the same comparison with a git revision and also builds and runs the
+generated tests. There is a <a href="../../integration/github_actions/">GitHub action</a> for it. The
+<a href="../../tutorial/07_versions_and_ci/">tutorial</a> shows the steps, and
+<a href="../../tutorial/12_a_system_of_units/">a system of units</a> shows several programs in one model.</p>
+<h2 id="what-about-people-who-want-a-document">What about people who want a document?</h2>
+<p>Generate it. <code>wireforge analyze icd</code> prints the ICD as Markdown, with the offsets computed. Part of its output for
+version 1.0.0:</p>
+<div class="highlight"><pre><span></span><code>### Message Reading
+
+One measurement. Sent once per second.
+
+8 bytes, id 0x0001, little endian, bit order msb_first.
+
+| Field | Type | Offset | Size | Bits | Occurs | Range | Default | Role | If | Units | Description |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| node | u8 | 0 | 1 |  |  | 1..32 | 1 |  |  |  | Sensor node number |
+| time_ms | u32 | 1 | 4 |  |  |  |  |  |  | ms | Time since power-on |
+| temperature | i16 | 5 | 2 |  |  | -4000..12500 |  |  |  | degC | Air temperature, 0.01 degC per count |
+| status | u8 | 7 | 1 |  |  |  |  |  |  |  | 0 = ok; other values are fault codes |
+</code></pre></div>
+<p>The range is in raw counts and this table has no column for <code>scale</code>, so keep the scaling in the description as well.
+<code>--format csv</code> writes the same layout for a spreadsheet; it is not the import format (<a href="../../LAYOUT/">layout report</a>).
+For requirements, test and traceability documents see
+<a href="../../tutorial/11_documents_and_evidence/">documents and evidence</a>.</p>
+<h2 id="what-does-this-approach-not-solve">What does this approach not solve?</h2>
+<ul>
+<li><strong>Behaviour.</strong> Sequences, retries, timeouts and start-up states do not fit in a field table. Write them as text next
+  to the definition, in the same repository.</li>
+<li><strong>The other team's code.</strong> If they do not build from your definition, only shared example frames and an integration
+  test show that they follow it.</li>
+</ul>
+<h2 id="what-does-the-literature-say">What does the literature say?</h2>
+<ul>
+<li>A <a href="https://arxiv.org/abs/2206.11668">study at a radio-astronomy project</a> (Cadavid, Andrikopoulos and Avgeriou, 2022)
+  tried documentation-as-code for hardware and software ICDs. It found unclear terms, missing details, duplicated
+  information and changes that people met during their work instead of being told. The practitioners were mostly
+  positive about the prototype, but the survey has five respondents, and the authors warn that the extra effort
+  compared with a word processor could exceed what is saved.</li>
+<li>A <a href="https://easychair.org/publications/paper/S6Ks/open">2026 paper from the Technical University of Munich</a>
+  (Sinitsyn, Schlautmann and Holzapfel) proposes an XML format for ICDs from which code and test configurations are
+  derived. The authors report use in real projects but give no measurements.</li>
+<li><a href="https://spacese.spacegrant.org/uploads/Interfaces%20Module/NASA_Interface_Train-doc.pdf">NASA RP-1370</a>
+  (1997, copy on the Space Grant site) is a training manual for defining and controlling interfaces between pieces of
+  equipment. Its abstract gives a useful limit: control the interface where the elements meet, and leave the inside of
+  each element out.</li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

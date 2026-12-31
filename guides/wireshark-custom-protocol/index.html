@@ -1,0 +1,2495 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Write a Lua dissector for your own binary protocol and bind it to a UDP or TCP port, or to a USER link type for bytes captured from a serial link.">
+      
+      
+      
+        <link rel="canonical" href="https://oguzhankynk.github.io/wireforge/guides/wireshark-custom-protocol/">
+      
+      
+        <link rel="prev" href="../serialize-c-struct/">
+      
+      
+        <link rel="next" href="../icd-as-code/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+    
+      
+        <title>How to decode a custom binary protocol in Wireshark - WireForge</title>
+      
+    
+
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WireForge">
+  <meta property="og:title" content="Decode it in Wireshark - WireForge">
+  <meta property="og:description" content="Write a Lua dissector for your own binary protocol and bind it to a UDP or TCP port, or to a USER link type for bytes captured from a serial link.">
+  <meta property="og:url" content="https://oguzhankynk.github.io/wireforge/guides/wireshark-custom-protocol/">
+  <meta name="twitter:card" content="summary">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#how-to-decode-a-custom-binary-protocol-in-wireshark" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="WireForge" class="md-header__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            WireForge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              How to decode a custom binary protocol in Wireshark
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark theme"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark theme" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light theme"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light theme" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="WireForge" class="md-nav__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    WireForge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/01_install_first_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and the first project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/02_web_ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. The web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/03_your_own_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Your own protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/04_use_the_code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Use the code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/05_on_a_microcontroller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. On a microcontroller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/06_tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/07_versions_and_ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Versions and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/08_wireshark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/09_ai_agents_mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. AI agents (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/10_team_server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Team server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/11_documents_and_evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Documents and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/12_a_system_of_units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. A system of units
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serial-protocol-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design a serial protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialize-c-struct/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serialize a C struct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode it in Wireshark
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode it in Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-example-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The example protocol
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-you-get-serial-data-into-wireshark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do you get serial data into Wireshark?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-wireshark-show-only-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does Wireshark show only bytes?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-complete-lua-dissector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A complete Lua dissector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-the-result-look-like" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does the result look like?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-you-bind-it-to-a-link-type-or-a-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do you bind it to a link type or a port?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-changes-with-tcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What changes with TCP?
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What changes with TCP?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-trick-for-serial-logs-that-are-not-cut-at-frames" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A trick for serial logs that are not cut at frames
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-do-you-put-the-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where do you put the plugin?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-the-dissector-not-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does the dissector not work?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#can-the-dissector-be-generated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Can the dissector be generated?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-is-a-c-dissector-the-better-choice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When is a C dissector the better choice?
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../icd-as-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage an ICD as code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do178c-code-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code generators and DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../COMPARISON/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SCHEMA_SPEC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Definition format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CLI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODEGEN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generated code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../RUNTIME/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LAYOUT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layout analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../IMPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../UI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SERVER/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../MCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../WIRESHARK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assurance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Assurance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LIFECYCLE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lifecycle documents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DO178C/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SAFETY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Safety
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODING_RULES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DECISIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-example-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The example protocol
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-you-get-serial-data-into-wireshark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do you get serial data into Wireshark?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-wireshark-show-only-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does Wireshark show only bytes?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-complete-lua-dissector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A complete Lua dissector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-the-result-look-like" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does the result look like?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-do-you-bind-it-to-a-link-type-or-a-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How do you bind it to a link type or a port?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-changes-with-tcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What changes with TCP?
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What changes with TCP?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-trick-for-serial-logs-that-are-not-cut-at-frames" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A trick for serial logs that are not cut at frames
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-do-you-put-the-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where do you put the plugin?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-the-dissector-not-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does the dissector not work?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#can-the-dissector-be-generated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Can the dissector be generated?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-is-a-c-dissector-the-better-choice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When is a C dissector the better choice?
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="how-to-decode-a-custom-binary-protocol-in-wireshark">How to decode a custom binary protocol in Wireshark</h1>
+<p>Write a dissector: a Lua script that tells Wireshark where each field is. Bind it to the UDP or TCP port of your
+protocol, or, for a capture without Ethernet such as a serial link, to a USER link type (DLT 147 to 162). Load the
+script with <code>-X lua_script:</code> or put it in your personal Lua plugins folder. Nothing has to be compiled.</p>
+<p>The commands below were run with tshark 4.2.2, the command line version of Wireshark, which loads the same scripts.</p>
+<h2 id="the-example-protocol">The example protocol</h2>
+<p>The frame comes from a small sensor on a UART. Everything is little-endian.</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Size</th>
+<th>Field</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>2</td>
+<td>sync</td>
+<td>0x55AA, sent as <code>AA 55</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>1</td>
+<td>length</td>
+<td>number of payload bytes</td>
+</tr>
+<tr>
+<td>3</td>
+<td>1</td>
+<td>msg_id</td>
+<td>0x01 = Reading</td>
+</tr>
+<tr>
+<td>4</td>
+<td>8</td>
+<td>payload</td>
+<td>node (u8), time_ms (u32), temperature (i16, 0.01 degC), status (u8)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2</td>
+<td>crc</td>
+<td>CRC-16, polynomial 0x1021, initial value 0xFFFF, over all bytes before it</td>
+</tr>
+</tbody>
+</table>
+<p>Node 3 at 123456 ms with 21.50 degC and status 1 gives:</p>
+<div class="highlight"><pre><span></span><code>AA 55 08 01 03 40 E2 01 00 66 08 01 C7 6B
+</code></pre></div>
+<p>Why a frame looks like this: <a href="../serial-protocol-design/">designing a serial protocol</a>.</p>
+<h2 id="how-do-you-get-serial-data-into-wireshark">How do you get serial data into Wireshark?</h2>
+<p>A UART does not produce a capture file. First record the bytes:</p>
+<ul>
+<li><strong>In the application:</strong> write every buffer that you read or send to a log as well. This is the easiest way if
+  you own one side.</li>
+<li><strong>On the wire:</strong> connect the ground and the receive pin of a second serial adapter (with matching voltage levels) to
+  the link. One receiver sees one direction.</li>
+<li><strong>With a logic analyzer:</strong> decode the signal as UART and export the bytes, then convert the export to a hex dump.</li>
+</ul>
+<p>Then turn the log into a capture with Wireshark's <code>text2pcap</code>. It reads hex dumps: an offset, then the bytes. Offset
+zero starts a new packet; <code>-t</code> describes the time stamp in front. This is <code>serial.txt</code>:</p>
+<div class="highlight"><pre><span></span><code>10:15:01.000 000000 AA 55 08 01 03 40 E2 01 00 66 08 01 C7 6B
+10:15:02.000 000000 AA 55 08 01 03 40 E2 01 00 67 08 01 C7 6B
+10:15:03.000 000000 AA 55 08 01 03 40 E2 01 00 66 08 01 C7 6B AA 55 08 01 04 A4 E2 01 00 F3 FD 00 26 1A
+10:15:04.000 000000 AA 55 08 01 03 40 E2
+</code></pre></div>
+<p>Line 1 is good. Line 2 has one changed bit in the temperature, so its CRC is wrong. Line 3 holds two frames, and line 4
+stops in the middle of one.</p>
+<div class="highlight"><pre><span></span><code>text2pcap<span class="w"> </span>-t<span class="w"> </span><span class="s2">"%H:%M:%S.%f"</span><span class="w"> </span>-l<span class="w"> </span><span class="m">147</span><span class="w"> </span>serial.txt<span class="w"> </span>serial.pcapng
+</code></pre></div>
+<p><code>-l 147</code> sets the link type to USER0. Without it, the packets count as Ethernet, and your sync word becomes part of a
+MAC address. The types 147 to 162 (USER0 to USER15) are <a href="https://wiki.wireshark.org/HowToDissectAnything">reserved for private use like
+this</a>.</p>
+<p>For a raw binary log without time stamps, let <code>od</code> make the hex dump:</p>
+<div class="highlight"><pre><span></span><code>od<span class="w"> </span>-Ax<span class="w"> </span>-tx1<span class="w"> </span>-v<span class="w"> </span>link.bin<span class="w"> </span><span class="p">|</span><span class="w"> </span>text2pcap<span class="w"> </span>-l<span class="w"> </span><span class="m">147</span><span class="w"> </span>-<span class="w"> </span>link.pcapng
+</code></pre></div>
+<p>The whole log becomes one packet. Above 262,144 bytes text2pcap splits it, and the frame at each cut is lost; use the
+<a href="#a-trick-for-serial-logs-that-are-not-cut-at-frames">recipe for longer logs</a>.</p>
+<h2 id="why-does-wireshark-show-only-bytes">Why does Wireshark show only bytes?</h2>
+<p>Because nothing tells it what is inside. For the first packet of the new file,
+<code>tshark -r serial.pcapng -c 1 -V</code> ends with:</p>
+<div class="highlight"><pre><span></span><code>User encapsulation not handled: DLT=147, check your Preferences-&gt;Protocols-&gt;DLT_USER
+    [Expert Info (Warning/Undecoded): User encapsulation not handled: DLT=147, check your Preferences-&gt;Protocols-&gt;DLT_USER]
+        [User encapsulation not handled: DLT=147, check your Preferences-&gt;Protocols-&gt;DLT_USER]
+        [Severity level: Warning]
+        [Group: Undecoded]
+Data (14 bytes)
+
+0000  aa 55 08 01 03 40 e2 01 00 66 08 01 c7 6b         .U...@...f...k
+    Data: aa5508010340e20100660801c76b
+    [Length: 14]
+</code></pre></div>
+<p>A UDP or TCP port that no dissector claims also ends in <code>Data</code>. Wireshark needs a dissector and a binding.</p>
+<h2 id="a-complete-lua-dissector">A complete Lua dissector</h2>
+<p>Save this as <code>sensor.lua</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">-- sensor.lua: AA 55 | length u8 | msg_id u8 | payload | CRC-16, little-endian</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">sensor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">Proto</span><span class="p">(</span><span class="s2">"sensor"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Sensor Node Link"</span><span class="p">)</span>
+
+<span class="kd">local</span><span class="w"> </span><span class="nv">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">sync</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint16</span><span class="p">(</span><span class="s2">"sensor.sync"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Sync"</span><span class="p">,</span><span class="w"> </span><span class="nv">base</span><span class="p">.</span><span class="py">HEX</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">length</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint8</span><span class="p">(</span><span class="s2">"sensor.length"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Payload length"</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">msg_id</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint8</span><span class="p">(</span><span class="s2">"sensor.msg_id"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Message"</span><span class="p">,</span><span class="w"> </span><span class="nv">base</span><span class="p">.</span><span class="py">HEX</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">[</span><span class="mh">0x01</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Reading"</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">  </span><span class="nv">node</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint8</span><span class="p">(</span><span class="s2">"sensor.node"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Node"</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">time_ms</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint32</span><span class="p">(</span><span class="s2">"sensor.time_ms"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Time (ms)"</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">temperature</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">double</span><span class="p">(</span><span class="s2">"sensor.temperature"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Temperature (degC)"</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">status</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint8</span><span class="p">(</span><span class="s2">"sensor.status"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Status"</span><span class="p">,</span><span class="w"> </span><span class="nv">base</span><span class="p">.</span><span class="py">HEX</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">payload</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">bytes</span><span class="p">(</span><span class="s2">"sensor.payload"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Payload"</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">crc</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">uint16</span><span class="p">(</span><span class="s2">"sensor.crc"</span><span class="p">,</span><span class="w"> </span><span class="s2">"CRC"</span><span class="p">,</span><span class="w"> </span><span class="nv">base</span><span class="p">.</span><span class="py">HEX</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">skipped</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoField</span><span class="p">.</span><span class="nf">bytes</span><span class="p">(</span><span class="s2">"sensor.skipped"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Skipped bytes"</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="nv">sensor</span><span class="p">.</span><span class="py">fields</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">f</span>
+
+<span class="kd">local</span><span class="w"> </span><span class="nv">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">crc</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoExpert</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="s2">"sensor.bad_crc"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Wrong CRC"</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">group</span><span class="p">.</span><span class="py">CHECKSUM</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">severity</span><span class="p">.</span><span class="py">ERROR</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">short</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoExpert</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="s2">"sensor.cut_short"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Frame cut short"</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">group</span><span class="p">.</span><span class="py">MALFORMED</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">severity</span><span class="p">.</span><span class="py">ERROR</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoExpert</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="s2">"sensor.bad_length"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Wrong payload length"</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">group</span><span class="p">.</span><span class="py">MALFORMED</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">severity</span><span class="p">.</span><span class="py">ERROR</span><span class="p">),</span>
+<span class="w">  </span><span class="nv">sync</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="nv">ProtoExpert</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="s2">"sensor.no_sync"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Bytes outside a frame"</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">group</span><span class="p">.</span><span class="py">SEQUENCE</span><span class="p">,</span><span class="w"> </span><span class="nv">expert</span><span class="p">.</span><span class="py">severity</span><span class="p">.</span><span class="py">WARN</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="nv">sensor</span><span class="p">.</span><span class="py">experts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">e</span>
+
+<span class="kd">local</span><span class="w"> </span><span class="nv">HEADER</span><span class="p">,</span><span class="w"> </span><span class="nv">TRAILER</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span>
+
+<span class="c1">-- CRC-16, polynomial 0x1021, initial value 0xFFFF. "bit" is built into Wireshark.</span>
+<span class="kd">local</span><span class="w"> </span><span class="kr">function</span><span class="w"> </span><span class="nf">crc16</span><span class="p">(</span><span class="nv">bytes</span><span class="p">)</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xFFFF</span>
+<span class="w">  </span><span class="kr">for</span><span class="w"> </span><span class="nv">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nv">bytes</span><span class="p">:</span><span class="nf">len</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="kr">do</span>
+<span class="w">    </span><span class="nv">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">bit</span><span class="p">.</span><span class="nf">bxor</span><span class="p">(</span><span class="nv">crc</span><span class="p">,</span><span class="w"> </span><span class="nv">bit</span><span class="p">.</span><span class="nf">lshift</span><span class="p">(</span><span class="nv">bytes</span><span class="p">:</span><span class="nf">get_index</span><span class="p">(</span><span class="nv">i</span><span class="p">),</span><span class="w"> </span><span class="mi">8</span><span class="p">))</span>
+<span class="w">    </span><span class="kr">for</span><span class="w"> </span><span class="nv">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="kr">do</span>
+<span class="w">      </span><span class="kd">local</span><span class="w"> </span><span class="nv">top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">bit</span><span class="p">.</span><span class="nf">band</span><span class="p">(</span><span class="nv">crc</span><span class="p">,</span><span class="w"> </span><span class="mh">0x8000</span><span class="p">)</span>
+<span class="w">      </span><span class="nv">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">bit</span><span class="p">.</span><span class="nf">band</span><span class="p">(</span><span class="nv">bit</span><span class="p">.</span><span class="nf">lshift</span><span class="p">(</span><span class="nv">crc</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">),</span><span class="w"> </span><span class="mh">0xFFFF</span><span class="p">)</span>
+<span class="w">      </span><span class="kr">if</span><span class="w"> </span><span class="nv">top</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="nv">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">bit</span><span class="p">.</span><span class="nf">bxor</span><span class="p">(</span><span class="nv">crc</span><span class="p">,</span><span class="w"> </span><span class="mh">0x1021</span><span class="p">)</span><span class="w"> </span><span class="kr">end</span>
+<span class="w">    </span><span class="kr">end</span>
+<span class="w">  </span><span class="kr">end</span>
+<span class="w">  </span><span class="kr">return</span><span class="w"> </span><span class="nv">crc</span>
+<span class="kr">end</span>
+
+<span class="c1">-- Offset of the next AA 55 at or after "from", or the end of the data. A final AA may be half a sync word.</span>
+<span class="kd">local</span><span class="w"> </span><span class="kr">function</span><span class="w"> </span><span class="nf">find_sync</span><span class="p">(</span><span class="nv">tvb</span><span class="p">,</span><span class="w"> </span><span class="nv">from</span><span class="p">)</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">tvb</span><span class="p">:</span><span class="nf">len</span><span class="p">()</span>
+<span class="w">  </span><span class="kr">for</span><span class="w"> </span><span class="nv">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">from</span><span class="p">,</span><span class="w"> </span><span class="nv">len</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="kr">do</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">i</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span><span class="nf">uint</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0xAA</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="p">(</span><span class="nv">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nv">len</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span><span class="nf">uint</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x55</span><span class="p">)</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="kr">return</span><span class="w"> </span><span class="nv">i</span><span class="w"> </span><span class="kr">end</span>
+<span class="w">  </span><span class="kr">end</span>
+<span class="w">  </span><span class="kr">return</span><span class="w"> </span><span class="nv">len</span>
+<span class="kr">end</span>
+
+<span class="kd">local</span><span class="w"> </span><span class="kr">function</span><span class="w"> </span><span class="nf">dissect_reading</span><span class="p">(</span><span class="nv">payload</span><span class="p">,</span><span class="w"> </span><span class="nv">tree</span><span class="p">)</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">node</span><span class="p">,</span><span class="w"> </span><span class="nf">payload</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add_le</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">time_ms</span><span class="p">,</span><span class="w"> </span><span class="nf">payload</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">))</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">temperature</span><span class="p">,</span><span class="w"> </span><span class="nf">payload</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">),</span><span class="w"> </span><span class="nf">payload</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">):</span><span class="nf">le_int</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">100</span><span class="p">)</span><span class="w">  </span><span class="c1">-- signed, 0.01 degC per bit</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">status</span><span class="p">,</span><span class="w"> </span><span class="nf">payload</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">))</span>
+<span class="kr">end</span>
+
+<span class="kd">local</span><span class="w"> </span><span class="kr">function</span><span class="w"> </span><span class="nf">dissect_frame</span><span class="p">(</span><span class="nv">frame</span><span class="p">,</span><span class="w"> </span><span class="nv">root</span><span class="p">)</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">length</span><span class="p">,</span><span class="w"> </span><span class="nv">msg_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span><span class="nf">uint</span><span class="p">(),</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span><span class="nf">uint</span><span class="p">()</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">root</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">sensor</span><span class="p">,</span><span class="w"> </span><span class="nf">frame</span><span class="p">(),</span><span class="w"> </span><span class="s2">"Sensor Node Link, message "</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nv">msg_id</span><span class="p">)</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add_le</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">sync</span><span class="p">,</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">))</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">length</span><span class="p">,</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">msg_id</span><span class="p">,</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">))</span>
+
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="nv">msg_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x01</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">length</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="nf">dissect_reading</span><span class="p">(</span><span class="nf">frame</span><span class="p">(</span><span class="nv">HEADER</span><span class="p">,</span><span class="w"> </span><span class="nv">length</span><span class="p">),</span><span class="w"> </span><span class="nv">tree</span><span class="p">)</span>
+<span class="w">  </span><span class="kr">elseif</span><span class="w"> </span><span class="nv">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">payload</span><span class="p">,</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="nv">HEADER</span><span class="p">,</span><span class="w"> </span><span class="nv">length</span><span class="p">))</span>
+<span class="w">  </span><span class="kr">end</span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="nv">msg_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x01</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">length</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add_proto_expert_info</span><span class="p">(</span><span class="nv">e</span><span class="p">.</span><span class="py">length</span><span class="p">,</span><span class="w"> </span><span class="s2">"Reading has 8 payload bytes, not "</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nv">length</span><span class="p">)</span>
+<span class="w">  </span><span class="kr">end</span>
+
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">received</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">frame</span><span class="p">(</span><span class="nv">HEADER</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">length</span><span class="p">,</span><span class="w"> </span><span class="nv">TRAILER</span><span class="p">)</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">computed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">crc16</span><span class="p">(</span><span class="nf">frame</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nv">HEADER</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">length</span><span class="p">):</span><span class="nf">bytes</span><span class="p">())</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">item</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">tree</span><span class="p">:</span><span class="nf">add_le</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">crc</span><span class="p">,</span><span class="w"> </span><span class="nv">received</span><span class="p">)</span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="nv">received</span><span class="p">:</span><span class="nf">le_uint</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nv">computed</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="nv">item</span><span class="p">:</span><span class="nf">append_text</span><span class="p">(</span><span class="s2">" [correct]"</span><span class="p">)</span>
+<span class="w">  </span><span class="kr">else</span>
+<span class="w">    </span><span class="nv">item</span><span class="p">:</span><span class="nf">add_proto_expert_info</span><span class="p">(</span><span class="nv">e</span><span class="p">.</span><span class="py">crc</span><span class="p">,</span><span class="w"> </span><span class="nb">string.format</span><span class="p">(</span><span class="s2">"Wrong CRC, expected 0x%04x"</span><span class="p">,</span><span class="w"> </span><span class="nv">computed</span><span class="p">))</span>
+<span class="w">  </span><span class="kr">end</span>
+<span class="kr">end</span>
+
+<span class="kr">function</span><span class="w"> </span><span class="nc">sensor</span><span class="p">.</span><span class="nf">dissector</span><span class="p">(</span><span class="nv">tvb</span><span class="p">,</span><span class="w"> </span><span class="nv">pinfo</span><span class="p">,</span><span class="w"> </span><span class="nv">root</span><span class="p">)</span>
+<span class="w">  </span><span class="nv">pinfo</span><span class="p">.</span><span class="py">cols</span><span class="p">.</span><span class="py">protocol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"SENSOR"</span>
+<span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">offset</span><span class="p">,</span><span class="w"> </span><span class="nv">frames</span><span class="p">,</span><span class="w"> </span><span class="nv">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nv">tvb</span><span class="p">:</span><span class="nf">len</span><span class="p">()</span>
+
+<span class="w">  </span><span class="kr">while</span><span class="w"> </span><span class="nv">offset</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">total</span><span class="w"> </span><span class="kr">do</span>
+<span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">find_sync</span><span class="p">(</span><span class="nv">tvb</span><span class="p">,</span><span class="w"> </span><span class="nv">offset</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">start</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nv">offset</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">      </span><span class="nv">root</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">sensor</span><span class="p">,</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">offset</span><span class="p">,</span><span class="w"> </span><span class="nv">start</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">offset</span><span class="p">)):</span><span class="nf">add</span><span class="p">(</span><span class="nv">f</span><span class="p">.</span><span class="py">skipped</span><span class="p">,</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">offset</span><span class="p">,</span><span class="w"> </span><span class="nv">start</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">offset</span><span class="p">))</span>
+<span class="w">        </span><span class="p">:</span><span class="nf">add_proto_expert_info</span><span class="p">(</span><span class="nv">e</span><span class="p">.</span><span class="py">sync</span><span class="p">)</span>
+<span class="w">      </span><span class="nv">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">start</span>
+<span class="w">    </span><span class="kr">end</span>
+<span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">total</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">offset</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">left</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="kr">break</span><span class="w"> </span><span class="kr">end</span>
+
+<span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">left</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nv">HEADER</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">HEADER</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span><span class="nf">uint</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">TRAILER</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="kc">nil</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">size</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nv">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nv">left</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">      </span><span class="kr">if</span><span class="w"> </span><span class="nv">pinfo</span><span class="p">.</span><span class="py">can_desegment</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span><span class="w">  </span><span class="c1">-- TCP: ask for the rest and continue at this frame</span>
+<span class="w">        </span><span class="nv">pinfo</span><span class="p">.</span><span class="py">desegment_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">offset</span>
+<span class="w">        </span><span class="nv">pinfo</span><span class="p">.</span><span class="py">desegment_len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">size</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">left</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nv">DESEGMENT_ONE_MORE_SEGMENT</span>
+<span class="w">        </span><span class="kr">if</span><span class="w"> </span><span class="nv">frames</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="kr">return</span><span class="w"> </span><span class="kr">end</span>
+<span class="w">      </span><span class="kr">else</span><span class="w">                             </span><span class="c1">-- UDP or a serial capture: the rest never comes</span>
+<span class="w">        </span><span class="nv">root</span><span class="p">:</span><span class="nf">add</span><span class="p">(</span><span class="nv">sensor</span><span class="p">,</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">offset</span><span class="p">)):</span><span class="nf">add_proto_expert_info</span><span class="p">(</span><span class="nv">e</span><span class="p">.</span><span class="py">short</span><span class="p">)</span>
+<span class="w">      </span><span class="kr">end</span>
+<span class="w">      </span><span class="kr">break</span>
+<span class="w">    </span><span class="kr">end</span>
+
+<span class="w">    </span><span class="nf">dissect_frame</span><span class="p">(</span><span class="nf">tvb</span><span class="p">(</span><span class="nv">offset</span><span class="p">,</span><span class="w"> </span><span class="nv">size</span><span class="p">):</span><span class="nf">tvb</span><span class="p">(),</span><span class="w"> </span><span class="nv">root</span><span class="p">)</span>
+<span class="w">    </span><span class="nv">offset</span><span class="p">,</span><span class="w"> </span><span class="nv">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">size</span><span class="p">,</span><span class="w"> </span><span class="nv">frames</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="kr">end</span>
+
+<span class="w">  </span><span class="nv">pinfo</span><span class="p">.</span><span class="py">cols</span><span class="p">.</span><span class="py">info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"["</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nv">frames</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">(</span><span class="nv">frames</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="s2">" frame] "</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">" frames] "</span><span class="p">)</span>
+<span class="kr">end</span>
+
+<span class="nv">DissectorTable</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">"wtap_encap"</span><span class="p">):</span><span class="nf">add</span><span class="p">(</span><span class="nv">wtap_encaps</span><span class="p">.</span><span class="py">USER0</span><span class="p">,</span><span class="w"> </span><span class="nv">sensor</span><span class="p">)</span><span class="w">  </span><span class="c1">-- link type 147</span>
+<span class="nv">DissectorTable</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">"udp.port"</span><span class="p">):</span><span class="nf">add</span><span class="p">(</span><span class="mi">5000</span><span class="p">,</span><span class="w"> </span><span class="nv">sensor</span><span class="p">)</span>
+<span class="nv">DissectorTable</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">"tcp.port"</span><span class="p">):</span><span class="nf">add</span><span class="p">(</span><span class="mi">5000</span><span class="p">,</span><span class="w"> </span><span class="nv">sensor</span><span class="p">)</span>
+</code></pre></div>
+<p>The parts that matter when you adapt it:</p>
+<ul>
+<li><strong>Fields:</strong> each <code>ProtoField</code> has a name such as <code>sensor.temperature</code>, which you type in a display filter.</li>
+<li><strong>Byte order:</strong> <code>add_le</code> reads the bytes as little-endian, <code>add</code> as big-endian.</li>
+<li><strong>Signed, scaled values:</strong> <code>le_int()</code> reads the 16 bits as signed. The result divided by 100 is passed to <code>add</code> as
+  the value, so filters work in degrees.</li>
+<li><strong>CRC:</strong> a mismatch becomes an expert info, which is marked in the tree and can be filtered. This CRC of the text
+  <code>123456789</code> is 0x29B1; test your function with it before you blame the link.</li>
+<li><strong>Several frames:</strong> the loop runs to the end of the packet. Bytes in front of a sync word are shown as skipped.</li>
+<li><strong>A frame that is cut short</strong> is reported for UDP and USER0. Over TCP Wireshark waits for the rest, so an unfinished
+  frame at the end of the capture is not reported.</li>
+</ul>
+<p>It trusts the length byte after any <code>AA 55</code>. If noise contains those two bytes, a false length of 255 hides 261 bytes, good
+frames included, and the rest of a frame that is cut at their end. A real receiver should search again after a wrong CRC.</p>
+<div class="admonition note">
+<p class="admonition-title">Lua versions</p>
+<p>Wireshark up to 4.2 uses Lua 5.1 or 5.2, and
+<a href="https://www.wireshark.org/docs/relnotes/wireshark-4.4.0.html">4.4 moved to Lua 5.3 and 5.4</a>. The operators <code>&amp;</code>, <code>~</code>
+and <code>&lt;&lt;</code> exist only since Lua 5.3: tshark 4.2.2 refuses a script that contains them with a syntax error. The <code>bit</code>
+library used here is
+<a href="https://www.wireshark.org/docs/wsdg_html_chunked/_bitwise_operations.html">part of every Wireshark that has Lua</a>.
+This script was run in tshark 4.2.2 with Lua 5.2. For Lua 5.4, only the syntax and the CRC function were
+checked, outside Wireshark.</p>
+</div>
+<h2 id="what-does-the-result-look-like">What does the result look like?</h2>
+<p><div class="highlight"><pre><span></span><code>tshark<span class="w"> </span>-X<span class="w"> </span>lua_script:sensor.lua<span class="w"> </span>-r<span class="w"> </span>serial.pcapng
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>    1 0.000000000              →              SENSOR 14 [1 frame]
+    2 1.000000000              →              SENSOR 14 [1 frame]
+    3 2.000000000              →              SENSOR 28 [2 frames]
+    4 3.000000000              →              SENSOR 7 [0 frames]
+</code></pre></div></p>
+<p><code>-O sensor</code> prints the details of this protocol only. The good frame, with <code>-Y "frame.number == 1"</code>:</p>
+<div class="highlight"><pre><span></span><code>Frame 1: 14 bytes on wire (112 bits), 14 bytes captured (112 bits) on interface Fake IF, text2pcap, id 0
+Sensor Node Link, message 1
+    Sync: 0x55aa
+    Payload length: 8
+    Message: Reading (0x01)
+    Node: 3
+    Time (ms): 123456
+    Temperature (degC): 21.5
+    Status: 0x01
+    CRC: 0x6bc7 [correct]
+</code></pre></div>
+<p>The frame with the wrong CRC, found with <code>-Y "sensor.bad_crc"</code>:</p>
+<div class="highlight"><pre><span></span><code>Frame 2: 14 bytes on wire (112 bits), 14 bytes captured (112 bits) on interface Fake IF, text2pcap, id 0
+Sensor Node Link, message 1
+    Sync: 0x55aa
+    Payload length: 8
+    Message: Reading (0x01)
+    Node: 3
+    Time (ms): 123456
+    Temperature (degC): 21.51
+    Status: 0x01
+    CRC: 0x6bc7
+        [Expert Info (Error/Checksum): Wrong CRC, expected 0x5cf7]
+            [Wrong CRC, expected 0x5cf7]
+            [Severity level: Error]
+            [Group: Checksum]
+</code></pre></div>
+<p>The packet with two frames, with <code>-Y "frame.number == 3"</code>:</p>
+<div class="highlight"><pre><span></span><code>Frame 3: 28 bytes on wire (224 bits), 28 bytes captured (224 bits) on interface Fake IF, text2pcap, id 0
+Sensor Node Link, message 1
+    Sync: 0x55aa
+    Payload length: 8
+    Message: Reading (0x01)
+    Node: 3
+    Time (ms): 123456
+    Temperature (degC): 21.5
+    Status: 0x01
+    CRC: 0x6bc7 [correct]
+Sensor Node Link, message 1
+    Sync: 0x55aa
+    Payload length: 8
+    Message: Reading (0x01)
+    Node: 4
+    Time (ms): 123556
+    Temperature (degC): -5.25
+    Status: 0x00
+    CRC: 0x1a26 [correct]
+</code></pre></div>
+<p>A display filter on a field:</p>
+<p><div class="highlight"><pre><span></span><code>tshark<span class="w"> </span>-X<span class="w"> </span>lua_script:sensor.lua<span class="w"> </span>-r<span class="w"> </span>serial.pcapng<span class="w"> </span>-Y<span class="w"> </span><span class="s2">"sensor.temperature &lt; 0"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>    3 2.000000000              →              SENSOR 28 [2 frames]
+</code></pre></div></p>
+<p>A filter selects packets, not frames: packet 3 also holds a reading of 21.5 degC. The values as a table:</p>
+<p><div class="highlight"><pre><span></span><code>tshark<span class="w"> </span>-X<span class="w"> </span>lua_script:sensor.lua<span class="w"> </span>-r<span class="w"> </span>serial.pcapng<span class="w"> </span>-T<span class="w"> </span>fields<span class="w"> </span>-E<span class="w"> </span><span class="nv">header</span><span class="o">=</span>y<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-e<span class="w"> </span>frame.number<span class="w"> </span>-e<span class="w"> </span>sensor.node<span class="w"> </span>-e<span class="w"> </span>sensor.temperature
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>frame.number    sensor.node sensor.temperature
+1   3   21.5
+2   3   21.51
+3   3,4 21.5,-5.25
+4
+</code></pre></div></p>
+<h2 id="how-do-you-bind-it-to-a-link-type-or-a-port">How do you bind it to a link type or a port?</h2>
+<p>The last three lines of the script do it: USER0 for the serial capture, UDP port 5000 and TCP port 5000. Port 5000 is
+only an example. The script also works without its <code>wtap_encap</code> line if you fill in the table yourself: <em>Edit &gt;
+Preferences &gt; Protocols &gt; DLT_USER &gt; Encapsulations Table</em>, DLT 147, payload dissector <code>sensor</code>
+(<a href="https://www.wireshark.org/docs/wsug_html_chunked/ChUserDLTsSection.html">User's Guide</a>). With tshark:</p>
+<div class="highlight"><pre><span></span><code>tshark<span class="w"> </span>-X<span class="w"> </span>lua_script:sensor.lua<span class="w"> </span>-o<span class="w"> </span><span class="s1">'uat:user_dlts:"User 0 (DLT=147)","sensor","0","","0",""'</span><span class="w"> </span>-r<span class="w"> </span>serial.pcapng
+</code></pre></div>
+<h2 id="what-changes-with-tcp">What changes with TCP?</h2>
+<p>A TCP segment can end in the middle of a frame, or hold many. The dissector handles this with two fields of <code>pinfo</code>:</p>
+<ul>
+<li><code>desegment_offset</code>: where the unfinished frame starts.</li>
+<li><code>desegment_len</code>: how many bytes are missing, or <code>DESEGMENT_ONE_MORE_SEGMENT</code> if even the header is incomplete.</li>
+</ul>
+<p>Wireshark calls the dissector again, from that offset, when more data is there. The script asks only if
+<code>pinfo.can_desegment</code> is above zero, as it was here over TCP but not for USER0. The
+<a href="https://wiki.wireshark.org/Lua/Dissectors">Wireshark wiki</a> lists the rules.</p>
+<p>If the frames always follow each other without garbage, the helper
+<a href="https://www.wireshark.org/docs/wsdg_html_chunked/lua_module_Proto.html"><code>dissect_tcp_pdus</code></a> is shorter. It takes the
+header size, a function for the length of the whole frame, and one that dissects a frame. It does not check the sync
+word, and this version of the dissector should be bound to the TCP port only:</p>
+<div class="highlight"><pre><span></span><code><span class="kd">local</span><span class="w"> </span><span class="kr">function</span><span class="w"> </span><span class="nf">frame_length</span><span class="p">(</span><span class="nv">tvb</span><span class="p">,</span><span class="w"> </span><span class="nv">pinfo</span><span class="p">,</span><span class="w"> </span><span class="nv">offset</span><span class="p">)</span>
+<span class="w">  </span><span class="kr">return</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nf">tvb</span><span class="p">(</span><span class="nv">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span><span class="nf">uint</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span>
+<span class="kr">end</span>
+
+<span class="kr">function</span><span class="w"> </span><span class="nc">sensor</span><span class="p">.</span><span class="nf">dissector</span><span class="p">(</span><span class="nv">tvb</span><span class="p">,</span><span class="w"> </span><span class="nv">pinfo</span><span class="p">,</span><span class="w"> </span><span class="nv">tree</span><span class="p">)</span>
+<span class="w">  </span><span class="nf">dissect_tcp_pdus</span><span class="p">(</span><span class="nv">tvb</span><span class="p">,</span><span class="w"> </span><span class="nv">tree</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="nv">frame_length</span><span class="p">,</span><span class="w"> </span><span class="nv">dissect_one</span><span class="p">)</span><span class="w">  </span><span class="c1">-- dissect_one(tvb, pinfo, tree) returns tvb:len()</span>
+<span class="w">  </span><span class="kr">return</span><span class="w"> </span><span class="nv">tvb</span><span class="p">:</span><span class="nf">len</span><span class="p">()</span>
+<span class="kr">end</span>
+</code></pre></div>
+<h3 id="a-trick-for-serial-logs-that-are-not-cut-at-frames">A trick for serial logs that are not cut at frames</h3>
+<p>A serial read returns whatever has arrived, so the lines of a real log rarely match the frames, and Wireshark does not
+join packets of a USER link type. Let text2pcap add a dummy TCP header, and TCP reassembly does the work. This is
+<code>chunks.txt</code>, two frames in three pieces:</p>
+<p><div class="highlight"><pre><span></span><code>10:15:01.000 000000 AA 55 08 01 03
+10:15:01.001 000000 40 E2 01 00 66 08 01 C7 6B AA
+10:15:01.002 000000 55 08 01 04 A4 E2 01 00 F3 FD 00 26 1A
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>text2pcap<span class="w"> </span>-t<span class="w"> </span><span class="s2">"%H:%M:%S.%f"</span><span class="w"> </span>-T<span class="w"> </span><span class="m">5000</span>,5000<span class="w"> </span>chunks.txt<span class="w"> </span>chunks.pcapng
+tshark<span class="w"> </span>-X<span class="w"> </span>lua_script:sensor.lua<span class="w"> </span>-r<span class="w"> </span>chunks.pcapng<span class="w"> </span>-Y<span class="w"> </span>sensor<span class="w"> </span>-T<span class="w"> </span>fields<span class="w"> </span>-E<span class="w"> </span><span class="nv">header</span><span class="o">=</span>y<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-e<span class="w"> </span>frame.number<span class="w"> </span>-e<span class="w"> </span>sensor.node<span class="w"> </span>-e<span class="w"> </span>sensor.temperature
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>frame.number    sensor.node sensor.temperature
+2   3   21.5
+3   4   -5.25
+</code></pre></div></p>
+<p>For a log with both directions, put <code>I</code> or <code>O</code> in front of each time stamp and add <code>-D</code>; each direction is then
+reassembled separately.</p>
+<p>The same trick reads a long binary log. GNU <code>od</code> prints 1024 bytes per line, and <code>sed</code> makes each line a packet:</p>
+<div class="highlight"><pre><span></span><code>od<span class="w"> </span>-An<span class="w"> </span>-tx1<span class="w"> </span>-v<span class="w"> </span>-w1024<span class="w"> </span>link.bin<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span><span class="s1">'s/^/000000/'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>text2pcap<span class="w"> </span>-T<span class="w"> </span><span class="m">5000</span>,5000<span class="w"> </span>-<span class="w"> </span>long.pcapng
+</code></pre></div>
+<p>With a log of 280,005 bytes, all 20,000 frames were decoded.</p>
+<h2 id="where-do-you-put-the-plugin">Where do you put the plugin?</h2>
+<p>Put <code>sensor.lua</code> in the personal Lua plugins folder, and Wireshark and tshark load it at every start. It is
+<code>~/.local/lib/wireshark/plugins</code> on Linux and <code>%APPDATA%\Wireshark\plugins</code> on Windows
+(<a href="https://www.wireshark.org/docs/wsug_html_chunked/ChPluginFolders.html">User's Guide</a>). <em>Help &gt; About Wireshark &gt;
+Folders</em> and <code>tshark -G folders</code> show the path on your machine. After an edit, press Ctrl+Shift+L (<em>Analyze &gt; Reload
+Lua Plugins</em>) instead of restarting.</p>
+<h2 id="why-does-the-dissector-not-work">Why does the dissector not work?</h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Usual reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>User encapsulation not handled: DLT=147</code></td>
+<td>the script is not loaded, or not bound to USER0</td>
+</tr>
+<tr>
+<td>The same with another number</td>
+<td>the capture has another USER type than the one you bound</td>
+</tr>
+<tr>
+<td><code>Data</code> on a UDP or TCP port</td>
+<td>wrong port; change it in the script</td>
+</tr>
+<tr>
+<td><code>Lua: Error during loading</code> or <code>Lua: syntax error</code></td>
+<td>a script error, with file and line; the rest did not run</td>
+</tr>
+<tr>
+<td><code>Lua Error: ... Range is out of bounds</code> in the packet</td>
+<td>the script reads past the end; check the length first</td>
+</tr>
+<tr>
+<td><code>there cannot be two protocols with the same description</code></td>
+<td>loaded twice, from the plugins folder and with <code>-X</code></td>
+</tr>
+<tr>
+<td>Nothing changes, and the only message is <code>Running as user "root"</code></td>
+<td>tshark is running as root: here, 4.2.2 then ignored the script without saying so</td>
+</tr>
+</tbody>
+</table>
+<h2 id="can-the-dissector-be-generated">Can the dissector be generated?</h2>
+<p>A hand-written dissector is a second description of the protocol and can go out of date. WireForge keeps the protocol in
+one YAML project and generates C or C++ code, tests and a Wireshark dissector from it. It is free for development,
+evaluation and CI; production use needs a commercial license. The generated code and its runtime are MIT.</p>
+<p>The project for this frame, <code>sensor_node</code>, is
+<a href="../serial-protocol-design/#how-can-the-definition-stay-the-same-as-the-code">shown in the serial protocol guide</a>.</p>
+<div class="highlight"><pre><span></span><code>wireforge<span class="w"> </span>wireshark<span class="w"> </span>sensor_node<span class="w"> </span>-o<span class="w"> </span>sensor_node.lua
+tshark<span class="w"> </span>-X<span class="w"> </span>lua_script:sensor_node.lua<span class="w"> </span>-o<span class="w"> </span>sensor_node_uart.user_dlt:USER0<span class="w"> </span>-r<span class="w"> </span>serial.pcapng<span class="w"> </span>-O<span class="w"> </span>sensor_node_uart
+</code></pre></div>
+<p>Packet 2 of the same capture, the one with the wrong CRC:</p>
+<div class="highlight"><pre><span></span><code>Frame 2: 14 bytes on wire (112 bits), 14 bytes captured (112 bits) on interface Fake IF, text2pcap, id 0
+sensor_node 1.0.0 uart 1.0.0 (WireForge), Reading
+    Header
+        sync: 0x55aa
+        length: 8
+        msg_id: 0x01
+    Reading
+        node: 3
+        time_ms [ms]: 123456
+        temperature [cdegC]: 2151
+        status: 1
+    Trailer
+        crc: 0x6bc7
+            [Expert Info (Error/Checksum): [ChecksumMismatch] received 0x6BC7, computed 0x5CF7]
+                [[ChecksumMismatch] received 0x6BC7, computed 0x5CF7]
+                [Severity level: Error]
+                [Group: Checksum]
+</code></pre></div>
+<p>The temperature is the raw value in the project's unit, <code>cdegC</code>; the script above converts it. The generated dissector
+also checks the range of each value, constants, the length and unknown message ids. In this frame the CRC is correct,
+but node is 40, and the project allows 1 to 32 (other lines left out):</p>
+<div class="highlight"><pre><span></span><code>        node: 40
+            [Expert Info (Error/Protocol): [OutOfRange] 40 is above 32]
+                [[OutOfRange] 40 is above 32]
+                [Severity level: Error]
+                [Group: Protocol]
+</code></pre></div>
+<p>The <a href="../../WIRESHARK/#decode-problems">problems</a> are named like the status codes of the generated decoder. The
+<a href="../../WIRESHARK/#limits">limits</a>:</p>
+<ul>
+<li>It does not recognize the protocol by itself. You bind it by port, USER link type or <em>Decode As</em>.</li>
+<li>Over UDP, a frame that does not fit into one datagram is reported as truncated.</li>
+<li>Wireshark 3.6 is the oldest version it is tested with.</li>
+<li>A <a href="../../WIRESHARK/#checksums">custom checksum</a>, other than a CRC, is verified only if you supply a
+  Lua function for it.</li>
+</ul>
+<h2 id="when-is-a-c-dissector-the-better-choice">When is a C dissector the better choice?</h2>
+<ul>
+<li><strong>Large captures or live traffic at a high rate:</strong> the Wireshark wiki calls Lua
+  <a href="https://wiki.wireshark.org/Lua">several times slower than C</a>, and useful for prototypes.</li>
+<li><strong>A public protocol</strong> that you want to contribute to Wireshark, so that every user has it.</li>
+</ul>
+<p>The price is a build: a C plugin is
+<a href="https://www.wireshark.org/docs/wsdg_html_chunked/ChDissectAdd.html">compiled with the Wireshark sources</a>, for each
+platform and each minor version of Wireshark (the folder is <code>plugins/4.2</code> here).</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

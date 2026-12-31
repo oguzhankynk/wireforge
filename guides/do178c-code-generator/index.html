@@ -1,0 +1,2212 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Not if you verify its output as you would verify hand-written code. When DO-178C tool qualification applies, the TQL table, and what to put in the PSAC.">
+      
+      
+      
+        <link rel="canonical" href="https://oguzhankynk.github.io/wireforge/guides/do178c-code-generator/">
+      
+      
+        <link rel="prev" href="../icd-as-code/">
+      
+      
+        <link rel="next" href="../../COMPARISON/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+    
+      
+        <title>Do you need to qualify a code generator under DO-178C? - WireForge</title>
+      
+    
+
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WireForge">
+  <meta property="og:title" content="Code generators and DO-178C - WireForge">
+  <meta property="og:description" content="Not if you verify its output as you would verify hand-written code. When DO-178C tool qualification applies, the TQL table, and what to put in the PSAC.">
+  <meta property="og:url" content="https://oguzhankynk.github.io/wireforge/guides/do178c-code-generator/">
+  <meta name="twitter:card" content="summary">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#do-you-need-to-qualify-a-code-generator-under-do-178c" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="WireForge" class="md-header__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            WireForge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Do you need to qualify a code generator under DO-178C?
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark theme"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark theme" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light theme"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light theme" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="WireForge" class="md-nav__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    WireForge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/01_install_first_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and the first project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/02_web_ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. The web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/03_your_own_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Your own protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/04_use_the_code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Use the code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/05_on_a_microcontroller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. On a microcontroller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/06_tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/07_versions_and_ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Versions and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/08_wireshark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/09_ai_agents_mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. AI agents (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/10_team_server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Team server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/11_documents_and_evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Documents and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/12_a_system_of_units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. A system of units
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serial-protocol-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design a serial protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialize-c-struct/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serialize a C struct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wireshark-custom-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode it in Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../icd-as-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage an ICD as code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code generators and DO-178C
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code generators and DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#when-does-a-tool-need-qualification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When does a tool need qualification?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-verify-it-like-hand-written-code-mean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does "verify it like hand-written code" mean?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-is-qualifying-the-generator-worth-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When is qualifying the generator worth it?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-if-one-tool-generates-both-the-code-and-the-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What if one tool generates both the code and the tests?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-will-the-authority-ask-and-what-goes-in-the-psac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What will the authority ask, and what goes in the PSAC?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-should-you-look-for-in-an-unqualified-generator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What should you look for in an unqualified generator?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-does-wireforge-stand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where does WireForge stand?
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../COMPARISON/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SCHEMA_SPEC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Definition format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CLI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODEGEN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generated code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../RUNTIME/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LAYOUT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layout analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../IMPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../UI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SERVER/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../MCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../WIRESHARK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assurance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Assurance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LIFECYCLE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lifecycle documents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DO178C/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SAFETY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Safety
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODING_RULES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DECISIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#when-does-a-tool-need-qualification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When does a tool need qualification?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-verify-it-like-hand-written-code-mean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does "verify it like hand-written code" mean?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-is-qualifying-the-generator-worth-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When is qualifying the generator worth it?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-if-one-tool-generates-both-the-code-and-the-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What if one tool generates both the code and the tests?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-will-the-authority-ask-and-what-goes-in-the-psac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What will the authority ask, and what goes in the PSAC?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-should-you-look-for-in-an-unqualified-generator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What should you look for in an unqualified generator?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-does-wireforge-stand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where does WireForge stand?
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="do-you-need-to-qualify-a-code-generator-under-do-178c">Do you need to qualify a code generator under DO-178C?</h1>
+<p>Not if you verify the generated code as you would verify hand-written code. Qualification is needed when a tool
+eliminates, reduces or automates a process of DO-178C and its output is not verified as section 6 of DO-178C describes.
+Leaving the generator unqualified saves you typing, but by itself none of the verification effort.</p>
+<div class="admonition note">
+<p class="admonition-title">General information, not certification advice</p>
+<p>DO-178C and DO-330 are paid documents and this page does not reproduce them. It relies on the public sources it
+links to, and the wording that counts is in section 12.2 of your copy. Agree your approach with your certification
+authority or designee (DER) before you depend on it.</p>
+</div>
+<h2 id="when-does-a-tool-need-qualification">When does a tool need qualification?</h2>
+<p>Frédéric Pothon's paper on <a href="https://www.adacore.com/uploads/books/Dissimilar_Tools_V1.pdf">dissimilar tools</a>
+(page 6, and page 28 for the parallel rule in DO-330) reads the rule this way: the question arises when a tool replaces
+work without its output being verified, and it goes away when the output is fully verified under section 6 of DO-178C.
+That leaves two routes (our reading, not the standard's words):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Generator not qualified</th>
+<th>Generator qualified</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who finds a generator error</td>
+<td>your verification of every generated file</td>
+<td>the tool's own development and verification</td>
+</tr>
+<tr>
+<td>Work on the generated code</td>
+<td>the same as for hand-written code</td>
+<td>reduced, as far as the approved credit goes</td>
+</tr>
+<tr>
+<td>Work on the tool</td>
+<td>control its version and options</td>
+<td>tool life cycle data according to DO-330</td>
+</tr>
+</tbody>
+</table>
+<p>An FAA research handbook of 2007, <a href="https://www.faa.gov/sites/faa.gov/files/aircraft/air_cert/design_approvals/air_software/AR-06-35.pdf">DOT/FAA/AR-06/35</a>
+(section 2), reports that many development tools were used on certification projects without qualification,
+because checking the output can take much less effort. It dates from DO-178B and is not FAA policy.</p>
+<h2 id="what-does-verify-it-like-hand-written-code-mean">What does "verify it like hand-written code" mean?</h2>
+<p>Do what your software level asks for hand-written code. The table is our own reading, not a list from the standard, and
+not every level needs all of it:</p>
+<table>
+<thead>
+<tr>
+<th>Activity</th>
+<th>On generated code</th>
+<th>Can a tool do it?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Review against low-level requirements and architecture</td>
+<td>does each function do what its requirement says, and nothing else?</td>
+<td>partly</td>
+</tr>
+<tr>
+<td>Review against the code standard</td>
+<td>your standard has to fit generated code too</td>
+<td>yes, for the rules the checker covers</td>
+</tr>
+<tr>
+<td>Traceability</td>
+<td>from each requirement to code, and no code without a requirement</td>
+<td>links yes, their correctness needs review</td>
+</tr>
+<tr>
+<td>Requirements-based tests, normal range</td>
+<td>expected results come from the requirements, not from the code</td>
+<td>running them yes; expected results need an independent source</td>
+</tr>
+<tr>
+<td>Robustness tests</td>
+<td>out-of-range values, truncated input, bad checksums</td>
+<td>as above</td>
+</tr>
+<tr>
+<td>Structural coverage</td>
+<td>measured with the requirements-based tests</td>
+<td>measuring yes, explaining the gaps no</td>
+</tr>
+<tr>
+<td>Data and control coupling</td>
+<td>between the generated code, its runtime and your code</td>
+<td>partly</td>
+</tr>
+<tr>
+<td>Stack use, timing, arithmetic accuracy</td>
+<td>on your target and compiler</td>
+<td>partly</td>
+</tr>
+</tbody>
+</table>
+<p>Pothon (pages 13 and 14) reaches a similar split for the source code objectives of Table A-5: stack use, timing and
+floating-point arithmetic need more than a tool.</p>
+<p>The level decides how much. <a href="https://www.rapitasystems.com/do178c-testing">Rapita Systems</a> summarises DO-178C this way:
+statement coverage and data and control coupling from level C, decision coverage added at B, MC/DC added at A, and no
+structural coverage listed for D. The number of objectives that need an independent verifier grows with the level. At
+level A, object code that the compiler adds and that cannot be traced to the source code has to be verified too
+(<a href="https://ldra.com/wp-content/uploads/ldra/Object_Code_Verification_and_Objective_A7-9_v2.1.pdf">LDRA</a> on objective 9
+of Table A-7). Check the Annex A tables of your copy.</p>
+<p><strong>The question moves to the verification tool.</strong> If a checker replaces your code review and nobody checks its
+results, you have to ask of the checker what you asked of the generator. Pothon (page 6) describes one pattern: a
+tool that has itself been through qualification verifies the generator's output, and reviews cover the rest.</p>
+<h2 id="when-is-qualifying-the-generator-worth-it">When is qualifying the generator worth it?</h2>
+<p>When you want credit for work you no longer do, such as fewer reviews or fewer low-level tests of the generated code.
+Pothon (page 6) notes that verifying the output of an unqualified generator does not earn that reduction in testing.</p>
+<p>Section 12.2 sorts tools by three criteria. In our words, after Pothon (page 5) and
+<a href="https://www.rapitasystems.com/do-330">Rapita Systems</a>:</p>
+<ol>
+<li>The output becomes part of the airborne software, so the tool could insert an error. A code generator is here.</li>
+<li>The tool automates verification and could miss an error, and its result is used to justify eliminating or reducing
+   verification processes other than the one it automates, or development processes that could affect the airborne
+   software. Check section 12.2 of your copy for the exact wording.</li>
+<li>The tool could miss an error, and criterion 2 does not apply.</li>
+</ol>
+<p>The criterion and the software level give the tool qualification level (TQL), from TQL-1, the most demanding, to TQL-5:</p>
+<table>
+<thead>
+<tr>
+<th>Software level</th>
+<th>Criterion 1</th>
+<th>Criterion 2</th>
+<th>Criterion 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>TQL-1</td>
+<td>TQL-4</td>
+<td>TQL-5</td>
+</tr>
+<tr>
+<td>B</td>
+<td>TQL-2</td>
+<td>TQL-4</td>
+<td>TQL-5</td>
+</tr>
+<tr>
+<td>C</td>
+<td>TQL-3</td>
+<td>TQL-5</td>
+<td>TQL-5</td>
+</tr>
+<tr>
+<td>D</td>
+<td>TQL-4</td>
+<td>TQL-5</td>
+<td>TQL-5</td>
+</tr>
+</tbody>
+</table>
+<p>Every cell agrees with Table 2 of <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_20-115D.pdf">FAA AC 20-115D</a>,
+which maps the older DO-178B tool types to these levels, and with the table of Rapita Systems. EASA's
+<a href="https://www.easa.europa.eu/en/document-library/easy-access-rules/online-publications/easy-access-rules-acceptable-means?page=22">AMC 20-115D</a>
+has the same Table 2. Both authorities accept section 12.2 with DO-330 (ED-215
+in Europe) as a method; DO-330 holds the objectives for each level.</p>
+<h2 id="what-if-one-tool-generates-both-the-code-and-the-tests">What if one tool generates both the code and the tests?</h2>
+<p>Then a single mistake can be in both, and the tests pass. If the generator reads a field as big-endian and the ICD
+says little-endian, the generated test expects big-endian too, and full coverage does not show it.</p>
+<p>What reduces the risk:</p>
+<ul>
+<li><strong>Expected values from another source.</strong> A person writes them from the requirement or the ICD, not from the output.</li>
+<li><strong>Golden bytes from the ICD.</strong> Write example frames down before the generated code runs.</li>
+<li><strong>A separate implementation.</strong> It helps against coding errors. It does not help if both read the same wrong input.</li>
+<li><strong>Review of the input.</strong> Review the model or schema against the ICD line by line.</li>
+</ul>
+<p>Pothon (page 7) lists what weakens the independence of two tools: shared libraries, a shared compiler or interpreter,
+and one tool being able to affect the other's output.</p>
+<h2 id="what-will-the-authority-ask-and-what-goes-in-the-psac">What will the authority ask, and what goes in the PSAC?</h2>
+<p>We found no public checklist for unqualified generators. Reviewers have been told to look for:</p>
+<ul>
+<li><strong>Every tool, with a reason.</strong> FAA <a href="https://www.faa.gov/documentLibrary/media/Order/FAA_Order_8110_49_w-chg_2.pdf">Order 8110.49 Change 2</a>
+  (paragraph 9-3c) wanted the PSAC to list all software tools and to justify why each one does or does not need
+  qualification. <a href="https://www.faa.gov/documentLibrary/media/Order/FAA_Order_8110.49A.pdf">Order 8110.49A</a> replaced it
+  in 2018, so treat this as good practice, not a current rule.</li>
+<li><strong>The generator in the plans.</strong> The FAA's <a href="https://www.faa.gov/sites/faa.gov/files/aircraft/air_cert/design_approvals/air_software/differences_tool.pdf">DO-178B/C differences tool</a>,
+  a guide and not policy, tells the reviewer to confirm that the plans discuss an autocode generator together with its
+  qualification effort. The part we read does not address unqualified generators directly.</li>
+<li><strong>Known problems and changes.</strong> The same guide asks for an assessment of known tool problems, and an impact analysis
+  when the generator or its options change.</li>
+</ul>
+<p>Our own suggestion for the PSAC entry of an unqualified generator, not a quotation of the standard: name the tool and
+version, say what it produces, state that no credit is claimed for it, and say which activities verify its output and
+which tools they rely on. Raise it early: your authority may see the case differently.</p>
+<h2 id="what-should-you-look-for-in-an-unqualified-generator">What should you look for in an unqualified generator?</h2>
+<p>This list is engineering judgement, not a list from the standard:</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Why it matters</th>
+<th>How to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Readable, plain code</td>
+<td>someone has to review it; AR-06/35 (section 3.3) recommends simple generated code</td>
+<td>read one full file before you decide</td>
+</tr>
+<tr>
+<td>Deterministic output</td>
+<td>a difference then means a changed input or tool</td>
+<td>generate twice, compare the directories</td>
+</tr>
+<tr>
+<td>No heap</td>
+<td>no allocation failure or fragmentation to analyse</td>
+<td>list the undefined symbols of the object files</td>
+</tr>
+<tr>
+<td>No recursion</td>
+<td>stack use can be bounded</td>
+<td>build a call graph and look for cycles</td>
+</tr>
+<tr>
+<td>Trace comments</td>
+<td>the reviewer finds the requirement from the code</td>
+<td>pick five functions and follow them back</td>
+</tr>
+<tr>
+<td>Fixed version, recorded in the output</td>
+<td>you know which tool made which file</td>
+<td>read the file header</td>
+</tr>
+<tr>
+<td>Reproducible build</td>
+<td>you can recreate the baseline years later</td>
+<td>rebuild in a clean environment</td>
+</tr>
+<tr>
+<td>No manual edits needed</td>
+<td>an edit is lost at the next generation</td>
+<td>regenerate over the committed files</td>
+</tr>
+</tbody>
+</table>
+<p>NASA asks for more in <a href="https://soma.larc.nasa.gov/STP/DYNAMIC/pdf_files/NPR_7150.2D%20SW%20Eng.pdf">NPR 7150.2D</a>
+(section 3.8.1, SWE-146): verification and validation of the generator itself (item a) and of the generated code, to the
+same standards as hand-written code (item d), plus configuration control and a policy for manual changes. These are not
+DO-178C requirements.</p>
+<h2 id="where-does-wireforge-stand">Where does WireForge stand?</h2>
+<p>WireForge generates C++17 or C99 code for binary message interfaces from a model of the ICD. <strong>It is not a qualified
+tool.</strong> Its output goes through your verification process like hand-written code, and so does the hand-written runtime
+library that the generated code uses.</p>
+<p>With <code>avionics</code>, a copy of <code>examples/02_multi_interface_avionics</code>, generating twice gives the same files:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">$ </span>wireforge<span class="w"> </span>generate<span class="w"> </span>avionics<span class="w"> </span>-o<span class="w"> </span>r1<span class="w"> </span>--tests
+<span class="go">generated avionics_demo in r1</span>
+<span class="gp">$ </span>wireforge<span class="w"> </span>generate<span class="w"> </span>avionics<span class="w"> </span>-o<span class="w"> </span>r2<span class="w"> </span>--tests
+<span class="go">generated avionics_demo in r2</span>
+<span class="gp">$ </span>diff<span class="w"> </span>-r<span class="w"> </span>r1<span class="w"> </span>r2<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span>identical
+<span class="go">identical</span>
+</code></pre></div>
+<p>The generated C++ carries its origin. This is from <code>model.hpp</code>, shortened at <code>...</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">/// @brief Position solution sent to nodeA.</span>
+<span class="c1">/// Defined in messages/nav.yaml:3 (/messages/NavSolution).</span>
+<span class="c1">/// Requirements: HLR-NAV-001, HLR-NAV-002; LLR-NavSolution.LAYOUT, LLR-NavSolution.SIZE,</span>
+<span class="c1">/// ...</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">NavSolution</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>The generated C99 code does not have these comments. In version 0.5.1 the traceability document gives C++ file and line
+numbers only, so for C99 you make the link from requirement to code yourself. The generated tests record the
+low-level requirement ids for both languages.</p>
+<p><strong>The same-source risk applies here too.</strong> The code and most generated tests come from the same model. To see it, copy
+the example to <code>wrong</code>, and in <code>interfaces/our_to_nodeA.yaml</code> change <code>endian: big</code> to <code>endian: little</code>. The example has
+<em>requirement vectors</em>, frames and values written by hand, and they refuse the wrong model:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">$ </span>wireforge<span class="w"> </span>validate<span class="w"> </span>wrong
+<span class="go">wrong/vectors/vectors.yaml:28: /vectors/nav_solution_nominal: [SR-22] vector nav_solution_nominal (profile platformA): decodes with status ConstMismatch, expected Ok</span>
+<span class="go">wrong/vectors/vectors.yaml:50: /vectors/nav_solution_bad_checksum: [SR-22] vector nav_solution_bad_checksum (profile platformA): decodes with status ConstMismatch, expected ChecksumMismatch</span>
+</code></pre></div>
+<p>Delete the <code>vectors</code> directory of that copy, and the wrong model is valid and all its generated tests pass:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">$ </span>rm<span class="w"> </span>-r<span class="w"> </span>wrong/vectors
+<span class="gp">$ </span>wireforge<span class="w"> </span>validate<span class="w"> </span>wrong
+<span class="go">wrong: OK</span>
+<span class="gp">$ </span>wireforge<span class="w"> </span><span class="nb">test</span><span class="w"> </span>wrong<span class="w"> </span>-o<span class="w"> </span>out
+<span class="go">...</span>
+<span class="go">100% tests passed, 0 tests failed out of 232</span>
+</code></pre></div>
+<p>So write <a href="../../SCHEMA_SPEC/#18-requirement-test-vectors">vectors</a> from the ICD for every message. For C++ they also
+become generated tests; for C99 only validation checks them.</p>
+<p><code>wireforge docs</code> writes <a href="../../LIFECYCLE/">evidence for your process</a>: low-level requirements, test specification,
+traceability, review checklists, results and coverage of a run you supply, and a mapping to the level C objectives.
+The limits:</p>
+<ul>
+<li>The mapping covers level C only. Decision coverage, MC/DC and object code coverage are marked as yours.</li>
+<li>High-level requirements, target tests, planning, quality assurance and certification liaison are yours.</li>
+<li>WireForge answers the checklist items it can decide itself (<code>[auto: PASS]</code>); the others stay open for a reviewer.</li>
+<li>Its low-level requirements come from the same model as the code, so checking the code against them can repeat a model
+  error. Review them against your high-level requirements and the ICD.</li>
+<li>Its validation, tests, traceability, coverage report and checklist answers come from an unqualified tool too. If one
+  of them replaces a review or analysis of yours, verify its result or raise it with your authority.</li>
+<li>Coding rules need your own checker.</li>
+<li>The ReqIF export is untried with commercial requirements tools.</li>
+</ul>
+<p>See also <a href="../../DO178C/">Fitting WireForge into a DO-178C process</a>, <a href="../../SAFETY/">Safety and traceability</a> and
+<a href="../icd-as-code/">How to manage an ICD as code</a>. WireForge is free for development, evaluation and
+CI; production use needs a commercial license. The generated code and its runtime are yours under MIT.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

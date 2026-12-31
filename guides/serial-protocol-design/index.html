@@ -1,0 +1,2528 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Frame a UART byte stream with sync, length, id, payload and CRC, recover after errors without losing good frames, and test it with a C receiver.">
+      
+      
+      
+        <link rel="canonical" href="https://oguzhankynk.github.io/wireforge/guides/serial-protocol-design/">
+      
+      
+        <link rel="prev" href="../../tutorial/12_a_system_of_units/">
+      
+      
+        <link rel="next" href="../serialize-c-struct/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+    
+      
+        <title>How to design a binary protocol for a serial (UART) link - WireForge</title>
+      
+    
+
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WireForge">
+  <meta property="og:title" content="Design a serial protocol - WireForge">
+  <meta property="og:description" content="Frame a UART byte stream with sync, length, id, payload and CRC, recover after errors without losing good frames, and test it with a C receiver.">
+  <meta property="og:url" content="https://oguzhankynk.github.io/wireforge/guides/serial-protocol-design/">
+  <meta name="twitter:card" content="summary">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#how-to-design-a-binary-protocol-for-a-serial-uart-link" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="WireForge" class="md-header__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            WireForge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              How to design a binary protocol for a serial (UART) link
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark theme"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark theme" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light theme"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light theme" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="WireForge" class="md-nav__button md-logo" aria-label="WireForge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    WireForge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/oguzhankynk/wireforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/01_install_first_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and the first project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/02_web_ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. The web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/03_your_own_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Your own protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/04_use_the_code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Use the code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/05_on_a_microcontroller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. On a microcontroller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/06_tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/07_versions_and_ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Versions and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/08_wireshark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/09_ai_agents_mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. AI agents (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/10_team_server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Team server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/11_documents_and_evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Documents and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/12_a_system_of_units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. A system of units
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design a serial protocol
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design a serial protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-a-uart-need-a-protocol-at-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does a UART need a protocol at all?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-does-a-receiver-find-the-start-of-a-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How does a receiver find the start of a frame?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-a-complete-receiver-look-like-in-c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does a complete receiver look like in C?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-the-receiver-need-a-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does the receiver need a timeout?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-are-cobs-or-slip-the-better-choice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When are COBS or SLIP the better choice?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-crc-should-a-serial-protocol-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which CRC should a serial protocol use?
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Which CRC should a serial protocol use?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-do-two-sides-compute-different-crcs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why do two sides compute different CRCs?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-should-the-fields-be-defined" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How should the fields be defined?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens-when-a-field-is-added-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens when a field is added later?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-can-the-definition-stay-the-same-as-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How can the definition stay the same as the code?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checklist-for-a-serial-protocol-specification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checklist for a serial protocol specification
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialize-c-struct/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serialize a C struct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wireshark-custom-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode it in Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../icd-as-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage an ICD as code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do178c-code-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code generators and DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../COMPARISON/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SCHEMA_SPEC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Definition format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CLI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODEGEN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generated code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../RUNTIME/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LAYOUT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layout analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../IMPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../UI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SERVER/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../MCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../WIRESHARK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wireshark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assurance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Assurance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LIFECYCLE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lifecycle documents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DO178C/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DO-178C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SAFETY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Safety
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CODING_RULES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DECISIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-a-uart-need-a-protocol-at-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does a UART need a protocol at all?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-does-a-receiver-find-the-start-of-a-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How does a receiver find the start of a frame?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-a-complete-receiver-look-like-in-c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does a complete receiver look like in C?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-does-the-receiver-need-a-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does the receiver need a timeout?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-are-cobs-or-slip-the-better-choice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When are COBS or SLIP the better choice?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-crc-should-a-serial-protocol-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which CRC should a serial protocol use?
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Which CRC should a serial protocol use?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-do-two-sides-compute-different-crcs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why do two sides compute different CRCs?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-should-the-fields-be-defined" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How should the fields be defined?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens-when-a-field-is-added-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens when a field is added later?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-can-the-definition-stay-the-same-as-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How can the definition stay the same as the code?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checklist-for-a-serial-protocol-specification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checklist for a serial protocol specification
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="how-to-design-a-binary-protocol-for-a-serial-uart-link">How to design a binary protocol for a serial (UART) link</h1>
+<p>Send every message as a frame: a fixed sync pattern, a length, a message id, the payload and a CRC. The receiver looks
+for the sync pattern, checks the length against a maximum, waits for that many bytes and accepts the frame only when
+the CRC matches. When a check fails it skips one byte and searches again, so that one damaged frame does not cost its
+neighbours.</p>
+<h2 id="why-does-a-uart-need-a-protocol-at-all">Why does a UART need a protocol at all?</h2>
+<p>A UART delivers bytes. A 14-byte message can arrive as 5 bytes and then 9, or joined to the next one.</p>
+<p>The frame has to carry what the wire does not:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is for</th>
+<th>What goes wrong without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sync</td>
+<td>marks where a frame may start</td>
+<td>a receiver that joins late has to try every byte as a start</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>says where the frame ends</td>
+<td>the size must be known from the id, and unknown messages cannot be skipped</td>
+</tr>
+<tr>
+<td>Message id</td>
+<td>says how to read the payload</td>
+<td>a second message type cannot be added later</td>
+</tr>
+<tr>
+<td>Payload</td>
+<td>the data</td>
+<td></td>
+</tr>
+<tr>
+<td>Check (CRC)</td>
+<td>tells a good frame from a damaged or false one</td>
+<td>noise is accepted as data</td>
+</tr>
+</tbody>
+</table>
+<p>This page uses one example, a sensor reading of 8 bytes. All numbers are little-endian (low byte first):</p>
+<table>
+<thead>
+<tr>
+<th>Bytes</th>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AA 55</code></td>
+<td>sync, 0x55AA</td>
+<td>constant</td>
+</tr>
+<tr>
+<td><code>08</code></td>
+<td>length</td>
+<td>8 payload bytes</td>
+</tr>
+<tr>
+<td><code>01</code></td>
+<td>message id</td>
+<td>1, Reading</td>
+</tr>
+<tr>
+<td><code>03</code></td>
+<td>node</td>
+<td>3</td>
+</tr>
+<tr>
+<td><code>40 E2 01 00</code></td>
+<td>time_ms</td>
+<td>123456</td>
+</tr>
+<tr>
+<td><code>66 08</code></td>
+<td>temperature</td>
+<td>2150, in 0.01 degC, so 21.50 degC</td>
+</tr>
+<tr>
+<td><code>01</code></td>
+<td>status</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>C7 6B</code></td>
+<td>CRC-16, 0x6BC7</td>
+<td>over the 12 bytes before it</td>
+</tr>
+</tbody>
+</table>
+<p>The length counts the payload only here; other protocols include the CRC or the whole frame.</p>
+<h2 id="how-does-a-receiver-find-the-start-of-a-frame">How does a receiver find the start of a frame?</h2>
+<p>By searching for the sync pattern, but <code>AA 55</code> can also occur inside a payload: a <code>time_ms</code> of 21930 is sent as
+<code>AA 55 00 00</code>. A receiver that is switched on in the middle of that frame finds a false start, which only length check
+and CRC can reject.</p>
+<p>What the receiver does after an error decides how much is lost. Suppose the link also has a text message, id 2, with 1
+to 26 bytes. Take four frames: A, C and D are readings, B is an 8-byte text. One bit flips in the length of B: <code>08</code>
+becomes <code>0C</code>, also valid for a text. The receiver now waits for 18 bytes, so it takes the 14 bytes of B and the first
+4 of C. The CRC does not match. Then either:</p>
+<ul>
+<li><strong>Drop everything received so far.</strong> The first 4 bytes of C go too. The rest of C has no sync pattern, so C is lost.</li>
+<li><strong>Skip one byte and rescan.</strong> Only the first <code>AA</code> of B goes. The receiver searches the 17 bytes that it still has,
+  finds the start of C and delivers it when the rest arrives.</li>
+</ul>
+<p>So keep the bytes of a frame until the CRC is checked. A state machine that forgets each byte behaves like the first
+case.</p>
+<h2 id="what-does-a-complete-receiver-look-like-in-c">What does a complete receiver look like in C?</h2>
+<p>This one scans a small buffer. Save it as <code>serial_rx.h</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#ifndef SERIAL_RX_H</span>
+<span class="cp">#define SERIAL_RX_H</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdbool.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stddef.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdint.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">HEADER_SIZE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">CRC_SIZE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_PAYLOAD</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">26</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_FRAME</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HEADER_SIZE</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">MAX_PAYLOAD</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">CRC_SIZE</span><span class="w"> </span><span class="p">};</span>
+
+<span class="cm">/* payload points into the receiver's buffer: it is valid only during the call. */</span>
+<span class="k">typedef</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">frame_fn</span><span class="p">)(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">);</span>
+
+<span class="cm">/* Start with every member zero: receiver rx = {0}; */</span>
+<span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="n">MAX_FRAME</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">used</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">drop_all</span><span class="p">;</span><span class="w">            </span><span class="cm">/* wrong on purpose, for the comparison below; leave it false */</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">skipped</span><span class="p">,</span><span class="w"> </span><span class="n">bad_length</span><span class="p">,</span><span class="w"> </span><span class="n">bad_crc</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="n">receiver</span><span class="p">;</span>
+
+<span class="cm">/* The lengths that a message id allows. Add a case for every message. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">length_ok</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x01U</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">length</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">8U</span><span class="p">;</span><span class="w">         </span><span class="cm">/* Reading */</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x02U</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">length</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">1U</span><span class="p">;</span><span class="w">         </span><span class="cm">/* Text, 1 to MAX_PAYLOAD bytes */</span>
+<span class="w">    </span><span class="k">default</span><span class="o">:</span><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w">                 </span><span class="cm">/* unknown id: the CRC decides */</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/* Poly 0x1021, init 0xFFFF, not reflected, no final XOR: "123456789" gives 0x29B1. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="nf">crc16</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xFFFFU</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">size</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint16_t</span><span class="p">)(</span><span class="n">crc</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">((</span><span class="kt">unsigned</span><span class="p">)</span><span class="n">data</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">));</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">bit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">bit</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w"> </span><span class="n">bit</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">shifted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="p">)</span><span class="n">crc</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">            </span><span class="n">crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint16_t</span><span class="p">)((</span><span class="n">crc</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x8000U</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0U</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">shifted</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="mh">0x1021U</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">shifted</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">crc</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">rx_drop</span><span class="p">(</span><span class="n">receiver</span><span class="w"> </span><span class="o">*</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">count</span><span class="p">;</span>
+<span class="w">    </span><span class="n">memmove</span><span class="p">(</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">buf</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/* Delivers every complete frame in the buffer; returns when it needs more bytes. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">rx_scan</span><span class="p">(</span><span class="n">receiver</span><span class="w"> </span><span class="o">*</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">frame_fn</span><span class="w"> </span><span class="n">on_frame</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0U</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mh">0xAAU</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1U</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mh">0x55U</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">skipped</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="n">rx_drop</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="mi">1U</span><span class="p">);</span>
+<span class="w">            </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">HEADER_SIZE</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="mi">2</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">MAX_PAYLOAD</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">length_ok</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="n">length</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* checked before it is used */</span>
+<span class="w">            </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">bad_length</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="n">rx_drop</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">drop_all</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1U</span><span class="p">);</span>
+<span class="w">            </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">covered</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HEADER_SIZE</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">length</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">covered</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">CRC_SIZE</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">received</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint16_t</span><span class="p">)(</span><span class="n">b</span><span class="p">[</span><span class="n">covered</span><span class="p">]</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">((</span><span class="kt">unsigned</span><span class="p">)</span><span class="n">b</span><span class="p">[</span><span class="n">covered</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1U</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">));</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">received</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">crc16</span><span class="p">(</span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">covered</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">bad_crc</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="n">rx_drop</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">drop_all</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1U</span><span class="p">);</span>
+<span class="w">            </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="n">on_frame</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">HEADER_SIZE</span><span class="p">,</span><span class="w"> </span><span class="n">length</span><span class="p">);</span>
+<span class="w">        </span><span class="n">rx_drop</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">covered</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">CRC_SIZE</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/* rx_byte and rx_idle must not interrupt each other or be called from on_frame. */</span>
+
+<span class="cm">/* Call for every received byte. The buffer cannot overflow: rx_scan never leaves a full one. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">rx_byte</span><span class="p">(</span><span class="n">receiver</span><span class="w"> </span><span class="o">*</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="n">frame_fn</span><span class="w"> </span><span class="n">on_frame</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">[</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="o">++</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">byte</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rx_scan</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">on_frame</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/* Call when the line has been quiet for longer than a sender ever pauses inside a frame. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">rx_idle</span><span class="p">(</span><span class="n">receiver</span><span class="w"> </span><span class="o">*</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">frame_fn</span><span class="w"> </span><span class="n">on_frame</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">used</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0U</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">rx</span><span class="o">-&gt;</span><span class="n">skipped</span><span class="o">++</span><span class="p">;</span>
+<span class="w">        </span><span class="n">rx_drop</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="mi">1U</span><span class="p">);</span><span class="w">                     </span><span class="cm">/* the frame at the front will never be completed */</span>
+<span class="w">        </span><span class="n">rx_scan</span><span class="p">(</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">on_frame</span><span class="p">);</span><span class="w">               </span><span class="cm">/* but a whole one may be waiting behind it */</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="cp">#endif</span>
+</code></pre></div>
+<p>The length is checked twice before anything uses it. <code>MAX_PAYLOAD</code> keeps the receiver from writing past the buffer.
+<code>length_ok()</code> rejects a length that does not fit the message id; in the callback it would be too late, because a good
+frame that starts inside the false one is already lost.</p>
+<p><code>demo.c</code> sends the four frames through it, once with each policy:</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"serial_rx.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">print_frame</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mh">0x01U</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span><span class="w">                              </span><span class="cm">/* only Reading is printed */</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">time_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">((</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">long</span><span class="p">)</span><span class="n">p</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">((</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">long</span><span class="p">)</span><span class="n">p</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span>
+<span class="w">                                  </span><span class="p">((</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">long</span><span class="p">)</span><span class="n">p</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">24</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"  frame id=%u size=%u time_ms=%lu</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="p">)</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="p">)</span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="n">time_ms</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">stream</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="mh">0xAA</span><span class="p">,</span><span class="w"> </span><span class="mh">0x55</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x03</span><span class="p">,</span><span class="w"> </span><span class="mh">0x40</span><span class="p">,</span><span class="w"> </span><span class="mh">0xE2</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x66</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0xC7</span><span class="p">,</span><span class="w"> </span><span class="mh">0x6B</span><span class="p">,</span><span class="w"> </span><span class="cm">/* A */</span>
+<span class="w">        </span><span class="mh">0xAA</span><span class="p">,</span><span class="w"> </span><span class="mh">0x55</span><span class="p">,</span><span class="w"> </span><span class="mh">0x0C</span><span class="p">,</span><span class="w"> </span><span class="mh">0x02</span><span class="p">,</span><span class="w"> </span><span class="mh">0x53</span><span class="p">,</span><span class="w"> </span><span class="mh">0x45</span><span class="p">,</span><span class="w"> </span><span class="mh">0x4C</span><span class="p">,</span><span class="w"> </span><span class="mh">0x46</span><span class="p">,</span><span class="w"> </span><span class="mh">0x54</span><span class="p">,</span><span class="w"> </span><span class="mh">0x45</span><span class="p">,</span><span class="w"> </span><span class="mh">0x53</span><span class="p">,</span><span class="w"> </span><span class="mh">0x54</span><span class="p">,</span><span class="w"> </span><span class="mh">0x3E</span><span class="p">,</span><span class="w"> </span><span class="mh">0x5B</span><span class="p">,</span><span class="w"> </span><span class="cm">/* B: 08 -&gt; 0C */</span>
+<span class="w">        </span><span class="mh">0xAA</span><span class="p">,</span><span class="w"> </span><span class="mh">0x55</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x03</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0xE3</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x66</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x26</span><span class="p">,</span><span class="w"> </span><span class="mh">0x60</span><span class="p">,</span><span class="w"> </span><span class="cm">/* C */</span>
+<span class="w">        </span><span class="mh">0xAA</span><span class="p">,</span><span class="w"> </span><span class="mh">0x55</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x03</span><span class="p">,</span><span class="w"> </span><span class="mh">0x6C</span><span class="p">,</span><span class="w"> </span><span class="mh">0xE3</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x66</span><span class="p">,</span><span class="w"> </span><span class="mh">0x08</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFA</span><span class="p">,</span><span class="w"> </span><span class="mh">0x12</span><span class="p">,</span><span class="w"> </span><span class="cm">/* D */</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="n">run</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">receiver</span><span class="w"> </span><span class="n">rx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{.</span><span class="n">drop_all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">};</span>
+<span class="w">        </span><span class="n">puts</span><span class="p">(</span><span class="n">rx</span><span class="p">.</span><span class="n">drop_all</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"drop everything:"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">"skip one byte and rescan:"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">stream</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">rx_byte</span><span class="p">(</span><span class="o">&amp;</span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="p">[</span><span class="n">i</span><span class="p">],</span><span class="w"> </span><span class="n">print_frame</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="n">printf</span><span class="p">(</span><span class="s">"  skipped=%lu bad_length=%lu bad_crc=%lu</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">skipped</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">bad_length</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">bad_crc</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><div class="highlight"><pre><span></span><code>gcc<span class="w"> </span>-std<span class="o">=</span>c99<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-Wconversion<span class="w"> </span>-Werror<span class="w"> </span>demo.c<span class="w"> </span>-o<span class="w"> </span>demo<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./demo
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>drop everything:
+  frame id=1 size=8 time_ms=123456
+  frame id=1 size=8 time_ms=123756
+  skipped=10 bad_length=0 bad_crc=1
+skip one byte and rescan:
+  frame id=1 size=8 time_ms=123456
+  frame id=1 size=8 time_ms=123656
+  frame id=1 size=8 time_ms=123756
+  skipped=13 bad_length=0 bad_crc=1
+</code></pre></div></p>
+<p>The first run loses the good frame C (123656). A receiver that empties a whole DMA buffer on an error would lose D as
+well. With <code>drop_all</code> false, the receiver gave these results in a test:</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Frames delivered</th>
+<th>What happened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one good frame</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td><code>00 FF AA AA 13</code>, then a good frame</td>
+<td>1</td>
+<td>5 bytes skipped</td>
+</tr>
+<tr>
+<td>a frame with <code>AA 55</code> inside the payload</td>
+<td>1</td>
+<td>accepted whole; the payload is never searched</td>
+</tr>
+<tr>
+<td>the same frame joined at the inner <code>AA 55</code>, then a good frame</td>
+<td>1</td>
+<td>the false start fails the CRC</td>
+</tr>
+<tr>
+<td>length <code>08</code> changed to <code>FF</code>, then a good frame</td>
+<td>1</td>
+<td>rejected by the length limit</td>
+</tr>
+<tr>
+<td>reading, length <code>08</code> changed to <code>0C</code>, then a good frame</td>
+<td>1</td>
+<td>rejected by <code>length_ok()</code></td>
+</tr>
+<tr>
+<td>text, length <code>08</code> changed to <code>0C</code>, then a good frame</td>
+<td>1</td>
+<td>rejected by the CRC</td>
+</tr>
+<tr>
+<td>one CRC bit changed, then a good frame</td>
+<td>1</td>
+<td>rejected by the CRC</td>
+</tr>
+</tbody>
+</table>
+<h2 id="why-does-the-receiver-need-a-timeout">Why does the receiver need a timeout?</h2>
+<p>A frame split in two reads works by design, since the receiver takes one byte at a time. Change the length of the text
+from <code>08</code> to <code>1A</code> (26) and it waits for 32 bytes. If one good frame follows and the line goes quiet, it is stuck
+behind the damaged one. In the test only <code>rx_idle()</code> delivered it.</p>
+<p>Call <code>rx_idle()</code> when no byte has arrived for longer than a sender ever pauses inside a frame. At 115200 baud with 8N1
+a byte takes about 87 microseconds and a 32-byte frame about 2.8 ms. USB serial adapters and operating systems deliver
+bytes in bursts, so measure the gaps before you choose the limit.</p>
+<h2 id="when-are-cobs-or-slip-the-better-choice">When are COBS or SLIP the better choice?</h2>
+<p>Both change the data so that one byte value never occurs in it. That value marks the end of a frame, so no length is
+needed, and a lost receiver waits for the next one.</p>
+<ul>
+<li><strong>SLIP</strong> (<a href="https://www.rfc-editor.org/rfc/rfc1055.txt">RFC 1055</a>) ends a frame with <code>C0</code> and replaces <code>C0</code> and <code>DB</code>
+  in the data by two bytes each. A payload full of those values doubles in size.</li>
+<li><strong>COBS</strong> (<a href="https://en.wikipedia.org/wiki/Consistent_Overhead_Byte_Stuffing">description</a>) removes all zero bytes and
+  ends a frame with <code>00</code>. It costs at most one byte for each 254 bytes of data (at least one), plus the <code>00</code>. The
+  payload above, <code>03 40 E2 01 00 66 08 01</code>, becomes <code>05 03 40 E2 01 04 66 08 01 00</code>.</li>
+</ul>
+<p>Choose one of them, usually COBS, when you own both ends and want the simplest recovery. Choose sync and length when
+the interface is already defined that way. COBS and SLIP detect no errors, so keep the CRC.</p>
+<h2 id="which-crc-should-a-serial-protocol-use">Which CRC should a serial protocol use?</h2>
+<p>A 16-bit CRC is a common choice for short frames. Random garbage passes it about once in 65536 tries. For the 14-byte
+frame above we checked every combination: as long as the CRC is checked at the original length, all errors of 1, 2 or
+3 flipped bits are detected and 390 of the 6.2 million combinations of 4 bits are not, but a single flipped bit in the
+length byte can break that condition. If an undetected error is dangerous, choose the polynomial from the frame length
+and the number of bit errors it must detect. The <a href="https://www.faa.gov/sites/faa.gov/files/aircraft/air_cert/design_approvals/air_software/TC-14-49.pdf">FAA report on CRCs and
+checksums</a>
+explains how, and covers the length problem too. For example, <code>AA 55 08 01 02 A3 84 F9 00 66 08 01 F7 03</code> with its
+length changed to <code>00</code> has a matching CRC as an empty frame. <code>length_ok()</code> rejects that one, but it cannot protect a
+message of variable length in the same way.</p>
+<h3 id="why-do-two-sides-compute-different-crcs">Why do two sides compute different CRCs?</h3>
+<p>Because "CRC-16 CCITT" names a polynomial (0x1021), not an algorithm. The initial value, the bit order (reflected or
+not) and the final XOR differ too. Run both sides on the ASCII string <code>123456789</code> and look up the result:</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Initial value</th>
+<th>Reflected</th>
+<th>Final XOR</th>
+<th>Name in the RevEng catalogue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x29B1</td>
+<td>0xFFFF</td>
+<td>no</td>
+<td>0x0000</td>
+<td>CRC-16/IBM-3740 (also CCITT-FALSE)</td>
+</tr>
+<tr>
+<td>0x31C3</td>
+<td>0x0000</td>
+<td>no</td>
+<td>0x0000</td>
+<td>CRC-16/XMODEM</td>
+</tr>
+<tr>
+<td>0xE5CC</td>
+<td>0x1D0F</td>
+<td>no</td>
+<td>0x0000</td>
+<td>CRC-16/SPI-FUJITSU</td>
+</tr>
+<tr>
+<td>0xD64E</td>
+<td>0xFFFF</td>
+<td>no</td>
+<td>0xFFFF</td>
+<td>CRC-16/GENIBUS</td>
+</tr>
+<tr>
+<td>0xCE3C</td>
+<td>0x0000</td>
+<td>no</td>
+<td>0xFFFF</td>
+<td>CRC-16/GSM</td>
+</tr>
+<tr>
+<td>0x2189</td>
+<td>0x0000</td>
+<td>yes</td>
+<td>0x0000</td>
+<td>CRC-16/KERMIT (also CCITT)</td>
+</tr>
+<tr>
+<td>0x6F91</td>
+<td>0xFFFF</td>
+<td>yes</td>
+<td>0x0000</td>
+<td>CRC-16/MCRF4XX</td>
+</tr>
+<tr>
+<td>0x906E</td>
+<td>0xFFFF</td>
+<td>yes</td>
+<td>0xFFFF</td>
+<td>CRC-16/IBM-SDLC (also X-25)</td>
+</tr>
+</tbody>
+</table>
+<p>We computed all eight and checked them against the <a href="https://reveng.sourceforge.io/crc-catalogue/16.htm">RevEng
+catalogue</a>.</p>
+<p>If that agrees and real frames still fail, compare:</p>
+<ul>
+<li><strong>Coverage.</strong> For the example frame the CRC is 0x6BC7 over header and payload, 0x4FA2 without the sync bytes and
+  0x3ECD over the payload only. Cover the length and the id as well as the payload.</li>
+<li><strong>Byte order.</strong> 0x6BC7 is sent here as <code>C7 6B</code>. A receiver that expects the high byte first sees 0xC76B.</li>
+</ul>
+<h2 id="how-should-the-fields-be-defined">How should the fields be defined?</h2>
+<ul>
+<li><strong>Byte order:</strong> state it once for the whole protocol. Do not copy a struct with <code>memcpy</code>: <a href="../serialize-c-struct/">padding and byte order
+  change the bytes</a>.</li>
+<li><strong>Width:</strong> use fixed widths (<code>uint32_t</code>, not <code>int</code> or <code>long</code>).</li>
+<li><strong>Units and scaling:</strong> put the unit in the definition. An <code>i16</code> in 0.01 degC covers -327.68 to 327.67 degC without
+  floating point. State the valid range too.</li>
+<li><strong>Wrap-around:</strong> a <code>u32</code> in milliseconds overflows after 49.7 days.</li>
+<li><strong>Reserved bits:</strong> the sender writes 0 and the receiver ignores them. Otherwise they cannot be used later without
+  updating every receiver.</li>
+</ul>
+<h2 id="what-happens-when-a-field-is-added-later">What happens when a field is added later?</h2>
+<p>An old receiver sees length 9 where it knows 8. Decide now what it does: if it reads the 8 bytes that it knows and
+ignores the rest, fields can be appended at the end. If it rejects the frame, as <code>length_ok()</code> does here, both sides
+must be updated together.</p>
+<p>Never insert, reorder or resize a field under one id: give the new layout a new id, and let receivers skip ids that
+they do not know. Send a protocol version at start-up so that a mismatch is reported.</p>
+<h2 id="how-can-the-definition-stay-the-same-as-the-code">How can the definition stay the same as the code?</h2>
+<p>By generating the code from the definition. WireForge generates C99 or C++17 code from a YAML file; the other side
+does not need it. This is the frame of this page with its Reading message, saved as <code>sensor_node/project.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">schema_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">project</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor_node</span>
+<span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"1.0.0"</span>
+<span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor_node</span>
+<span class="nt">defaults</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> endian</span><span class="p">:</span><span class="w"> </span><span class="nv">little</span><span class="w"> </span><span class="p p-Indicator">}</span>
+
+<span class="nt">checksums</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">crc16</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> algo</span><span class="p">:</span><span class="w"> </span><span class="nv">crc</span><span class="p p-Indicator">,</span><span class="nt"> width</span><span class="p">:</span><span class="w"> </span><span class="nv">16</span><span class="p p-Indicator">,</span><span class="nt"> poly</span><span class="p">:</span><span class="w"> </span><span class="nv">0x1021</span><span class="p p-Indicator">,</span><span class="nt"> init</span><span class="p">:</span><span class="w"> </span><span class="nv">0xFFFF</span><span class="p p-Indicator">,</span><span class="nt"> refin</span><span class="p">:</span><span class="w"> </span><span class="nv">false</span><span class="p p-Indicator">,</span><span class="nt"> refout</span><span class="p">:</span><span class="w"> </span><span class="nv">false</span><span class="p p-Indicator">,</span><span class="nt"> xorout</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="nt"> check</span><span class="p">:</span><span class="w"> </span><span class="nv">0x29B1</span><span class="w"> </span><span class="p p-Indicator">}</span>
+
+<span class="nt">messages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">Reading</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x01</span>
+<span class="w">    </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">node</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> min</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> max</span><span class="p">:</span><span class="w"> </span><span class="nv">32</span><span class="p p-Indicator">,</span><span class="nt"> default</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">time_ms</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u32</span><span class="p p-Indicator">,</span><span class="nt"> units</span><span class="p">:</span><span class="w"> </span><span class="nv">ms</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">temperature</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">i16</span><span class="p p-Indicator">,</span><span class="nt"> min</span><span class="p">:</span><span class="w"> </span><span class="nv">-4000</span><span class="p p-Indicator">,</span><span class="nt"> max</span><span class="p">:</span><span class="w"> </span><span class="nv">12500</span><span class="p p-Indicator">,</span><span class="nt"> units</span><span class="p">:</span><span class="w"> </span><span class="nv">cdegC</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">status</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="w"> </span><span class="p p-Indicator">}</span>
+
+<span class="nt">interfaces</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">uart</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"1.0.0"</span>
+<span class="w">    </span><span class="nt">direction</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">both</span>
+<span class="w">    </span><span class="nt">header</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">sync</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u16</span><span class="p p-Indicator">,</span><span class="nt"> const</span><span class="p">:</span><span class="w"> </span><span class="nv">0x55AA</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">sync</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">length</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">payload_length</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">msg_id</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u8</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">message_id</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">trailer</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">crc</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">u16</span><span class="p p-Indicator">,</span><span class="nt"> checksum</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> use</span><span class="p">:</span><span class="w"> </span><span class="nv">crc16</span><span class="p p-Indicator">,</span><span class="nt"> covers</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">header_and_payload</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">framing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> kind</span><span class="p">:</span><span class="w"> </span><span class="nv">sync_length</span><span class="p p-Indicator">,</span><span class="nt"> max_frame_size</span><span class="p">:</span><span class="w"> </span><span class="nv">32</span><span class="p p-Indicator">,</span><span class="nt"> resync</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">messages</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Reading</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p><div class="highlight"><pre><span></span><code>wireforge<span class="w"> </span>validate<span class="w"> </span>sensor_node
+wireforge<span class="w"> </span>encode<span class="w"> </span>sensor_node<span class="w"> </span>Reading<span class="w"> </span><span class="s1">'{ node: 3, time_ms: 123456, temperature: 2150, status: 1 }'</span><span class="w"> </span>--interface<span class="w"> </span>uart
+wireforge<span class="w"> </span>decode<span class="w"> </span>sensor_node<span class="w"> </span>aa5508010340e20100670801c76b<span class="w"> </span>--interface<span class="w"> </span>uart
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>sensor_node: OK
+aa5508010340e20100660801c76b
+ChecksumMismatch at /trailer/crc: received 27591, computed 23799
+</code></pre></div></p>
+<p><code>encode</code> gives the frame from the start of this page. <code>decode</code> got it with one bit changed (<code>66</code> to <code>67</code>). Then:</p>
+<div class="highlight"><pre><span></span><code>wireforge<span class="w"> </span>generate<span class="w"> </span>sensor_node<span class="w"> </span>-o<span class="w"> </span>out<span class="w"> </span>--language<span class="w"> </span>c
+wireforge<span class="w"> </span><span class="nb">test</span><span class="w"> </span>sensor_node<span class="w"> </span>-o<span class="w"> </span>build<span class="w"> </span>--language<span class="w"> </span>c
+wireforge<span class="w"> </span>wireshark<span class="w"> </span>sensor_node<span class="w"> </span>-o<span class="w"> </span>sensor_node.lua
+</code></pre></div>
+<p>This writes C files with the struct, range checks, encoder, decoder, framing and CRC, runs the generated tests (36
+passed) and writes a <a href="../wireshark-custom-protocol/">Wireshark dissector</a>.</p>
+<p>With <code>resync: true</code> the generated receiver skips one byte and rescans: on the stream of <code>demo.c</code> it delivered A, C and
+D.</p>
+<p>Limits: the framing kinds are <code>none</code>, <code>fixed</code>, <code>sync_length</code> and <code>length_prefixed</code>
+(<a href="../../SCHEMA_SPEC/#10-interfaces">schema</a>), so there is no COBS or SLIP. The receiver has no timer; a timeout stays
+in your code. Its frame search checks the length against the maximum frame size, not against the message id. A field
+appended to a message counts as a breaking change unless the interface sets <code>allow_trailing_bytes: true</code>. WireForge is
+free for development, evaluation and CI; production use needs a commercial license. The generated code and its runtime
+are MIT. Next: <a href="../../tutorial/03_your_own_protocol/">your own protocol</a>, and <a href="../../COMPARISON/">when another tool fits
+better</a>.</p>
+<h2 id="checklist-for-a-serial-protocol-specification">Checklist for a serial protocol specification</h2>
+<div class="highlight"><pre><span></span><code>Framing
+[ ] Sync pattern given as bytes in the order they are sent
+[ ] Length: width, what it counts, largest allowed value
+[ ] Message ids listed, and what a receiver does with an unknown id
+[ ] Receiver checks the length against the maximum and the message id before using it
+[ ] Receiver skips one byte and rescans after a bad length or CRC
+[ ] Timeout for an incomplete frame, in milliseconds
+CRC
+[ ] Width, polynomial, initial value, reflection, final XOR
+[ ] Result for the ASCII string 123456789
+[ ] First and last byte covered
+[ ] Byte order of the CRC on the wire
+Fields
+[ ] Byte order for the whole protocol
+[ ] Width, signedness, unit, scale and valid range of every field
+[ ] Reserved bits: sent as 0, ignored on receipt
+[ ] Rule for appended fields, and how the version is reported
+Tests
+[ ] One complete example frame in hex, with the value of every field
+[ ] Garbage before a frame, sync bytes in a payload, a frame split in two reads
+[ ] Damaged length and damaged CRC, each followed by a good frame that must arrive
+</code></pre></div>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
