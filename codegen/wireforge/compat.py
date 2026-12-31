@@ -11,7 +11,9 @@ report checks it against the interface versions of both projects.
 
 Interfaces are matched by name. A removed and an added interface with the same header, framing and
 message ids are one renamed interface, unless several fit. An interface that is gone has no new
-version, so its removal is checked against the version of the project.
+version, so its removal is checked against the version of the project. The same version covers the
+messages that no interface comparison reached: messages in no interface, and those of an interface
+that is gone.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ BUMP_FOR = {BREAKING: "major", COMPATIBLE: "minor", DOC: "patch"}
 BUMP_RANK = {"downgrade": -1, "none": 0, "patch": 1, "minor": 2, "major": 3}
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _MESSAGE = re.compile(r"/ message (\w+)")
+NOTHING_COMPARED = "nothing was compared: neither version has an interface or a message"
 
 Pairs = tuple[tuple[str, str], ...]
 
@@ -200,6 +203,37 @@ class InterfaceReport:
         if self.advice is not None:
             lines.append(f"  {self.advice}")
         return "\n".join(lines) + "\n"
+
+
+class MessagesReport(InterfaceReport):
+    """Differences of the messages that no interface comparison covers.
+
+    Both versions are those of the project.
+    """
+
+    @property
+    def removed(self) -> bool:
+        """Messages have no version of their own, so nothing counts as a removed interface."""
+        return False
+
+    @property
+    def version_ok(self) -> bool:
+        """Whether the project version makes at least the required step."""
+        return project_version_ok(self.project_versions, self.required_bump)
+
+    def summary(self) -> str:
+        """One line: project versions, required step and verdict."""
+        verdict = "OK" if self.version_ok else "VERSION BUMP TOO SMALL"
+        return (
+            f"{self.name}: project {project_step(self.project_versions)}, "
+            f"{len(self.changes)} change(s), requires {self.required_bump} bump of the project "
+            f"version: {verdict}"
+        )
+
+    @property
+    def advice(self) -> str | None:
+        """What to change so that the check passes, or None when it does."""
+        return None if self.version_ok else f"if this is intended, {self._project_advice()}"
 
 
 @dataclass(frozen=True)
@@ -521,11 +555,12 @@ def _compare_elements(matching: _Matching, scope: _Scope, report: _Comparison) -
                 report.add(Change(BREAKING, where, "field inserted or moved"), scope.variant)
 
 
-def _effective(project: Project, interface: Interface, message: Struct, key: str) -> object:
+def _effective(project: Project, interface: Interface | None, message: Struct, key: str) -> object:
     info = message.message
     own = getattr(info, key) if info is not None else None
     builtin = {"endian": "big", "bit_order": "msb_first"}[key]
-    return own or getattr(interface, key) or project.defaults.get(key) or builtin
+    shared = None if interface is None else getattr(interface, key)
+    return own or shared or project.defaults.get(key) or builtin
 
 
 def _message_ids(project: Project, interface: Interface) -> dict[str, int | None]:
@@ -768,12 +803,90 @@ def affected_nodes(reports: list[InterfaceReport]) -> list[str]:
     return sorted(names)
 
 
+def _users(project: Project, name: str) -> list[Interface]:
+    """Return the interfaces that carry a message."""
+    return [
+        interface
+        for interface in project.interfaces.values()
+        if any(entry.name == name for entry in interface.messages)
+    ]
+
+
+def _orders(project: Project, message: Struct, key: str) -> set[str]:
+    """Return every `endian` or `bit_order` the message is sent with."""
+    users = _users(project, message.name)
+    if not users:
+        return {str(_effective(project, None, message, key))}
+    return {str(_effective(project, user, message, key)) for user in users}
+
+
+def _compare_loose_message(name: str, sides: tuple[_Side, _Side], report: _Comparison) -> None:
+    """Compare a message of both projects without an interface around it."""
+    old, new = sides[0].project, sides[1].project
+    before, after = old.messages[name], new.messages[name]
+    variant = sides[1].flattener.variant.name
+    where = f"message {name}"
+    old_id = before.message.id if before.message else None
+    new_id = after.message.id if after.message else None
+    if old_id != new_id:
+        report.add(Change(BREAKING, where, f"id {old_id} -> {new_id}"), variant)
+    for key in ("endian", "bit_order"):
+        # An interface may set the order of its messages; the old order has to stay available.
+        old_values = _orders(old, before, key)
+        new_values = _orders(new, after, key)
+        if not old_values <= new_values:
+            text = f"{key} {'/'.join(sorted(old_values))} -> {'/'.join(sorted(new_values))}"
+            report.add(Change(BREAKING, where, text), variant)
+    scope = _Scope(where, trailing_ok=False, variant=variant)
+    matching = _match_fields(before.fields, after.fields, sides)
+    _compare_definition((before, after), matching, scope, report)
+
+
+def _compare_loose_messages(
+    old: Project, new: Project, renames: dict[str, str]
+) -> MessagesReport | None:
+    """Compare the messages that no compared interface carried in the old version.
+
+    Returns None when there is nothing to say: every message was compared in an interface, or
+    belonged to a removed interface (which has its own report) and did not change.
+    """
+    kept = {name for name in old.interfaces if name in new.interfaces or name in renames}
+    loose = {
+        name: _users(old, name)
+        for name in old.messages
+        if not any(user.name in kept for user in _users(old, name))
+    }
+    added = [name for name in new.messages if name not in old.messages and not _users(new, name)]
+    comparison = _Comparison(old, new)
+    pairs = comparison.pairs()
+    for name, users in loose.items():
+        if name in new.messages:
+            for sides in pairs:
+                _compare_loose_message(name, sides, comparison)
+        elif not users:
+            comparison.add(Change(BREAKING, f"message {name}", "removed"), "")
+    for name in added:
+        comparison.add(Change(COMPATIBLE, f"message {name}", "added"), "")
+    changes = comparison.changes()
+    if not changes and all(loose.values()):
+        return None
+    versions = (old.version, new.version)
+    return MessagesReport(
+        "messages outside compared interfaces",
+        *versions,
+        changes,
+        project_versions=versions,
+        project_file=new.source.file,
+    )
+
+
 def compare_projects(
     old: Project, new: Project, interfaces: list[str] | None = None
 ) -> list[InterfaceReport]:
     """Compare the named interfaces (default: every interface of either project).
 
-    A renamed interface can be named by its old or its new name and gives one report.
+    A renamed interface can be named by its old or its new name and gives one report. Without
+    `interfaces` the last report may be a `MessagesReport`: the messages that no interface covers.
     """
     candidates = _rename_candidates(old, new)
     renames = _renames(candidates)
@@ -791,6 +904,9 @@ def compare_projects(
             )
             report.changes = [Change(BREAKING, f"interface {name}", text)]
         reports.append(report)
+    loose = None if interfaces else _compare_loose_messages(old, new, renames)
+    if loose is not None:
+        reports.append(loose)
     return reports
 
 
@@ -839,6 +955,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(f"{issue}\n")
     for report in reports:
         sys.stdout.write(report.text())
+    if not reports and not errors_only(issues):
+        sys.stdout.write(f"{NOTHING_COMPARED}\n")
     failed = errors_only(issues) or any(not report.version_ok for report in reports)
     return 1 if failed else 0
 

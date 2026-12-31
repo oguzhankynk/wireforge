@@ -192,6 +192,16 @@ also the result of a rename that changes the header, the framing or the set of m
 change checked under the interface version, rename in a change of its own. The root `version` is optional: without one a
 removal fails, and giving the project its first version acknowledges it.
 
+**Messages outside interfaces** are compared too, with the same rules, one line for all of them (`messages outside
+compared interfaces`). A message has no version of its own, so the root `version` must make the step that the most
+severe change needs; without a root `version` only a breaking change fails. This covers a message that was in no
+interface of the old version (a project right after an import, and also when the new version puts the message into an
+interface) and a message whose interface was removed. A message that was in an interface which still exists, or was
+renamed, is checked there. The declared `id` counts, and bytes appended to such a message are breaking, since no
+interface allows them. `--interface` limits the comparison to the named interfaces and leaves these messages out;
+`--node` does too, because they belong to no unit, and says when some of them changed. When neither version has an
+interface or a message, the report says that nothing was compared and succeeds.
+
 ## 12. Error model
 Codec calls return `Status` values (docs/contracts/runtime-error-codes.md). Validation messages produced by tools
 carry file, line and JSON pointer. `NotForThisNode` is a status of the generated receivers of a project with `nodes`: a

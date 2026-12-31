@@ -99,6 +99,31 @@ def test_a_removed_interface_needs_a_major_project_version(repository: Path) -> 
     assert result.ok, result.text
 
 
+def test_an_imported_project_without_an_interface_is_checked(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    table = tmp_path / "icd.csv"
+    table.write_text("name,id,field,type\nReading,1,time_ms,u32\n", encoding="utf-8")
+    project = root / "icd"
+    assert cli.main(["import-icd", str(table), str(project), "--name", "sensor"]) == cli.EXIT_OK
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    options = ci_check.CiOptions(base="HEAD")
+    row = "| messages outside compared interfaces | project 0.1.0 → 0.1.0 | {} | none | {} |"
+    result = ci_check.run(project, options)
+    assert result.ok, result.text
+    assert row.format("none", "passed") in str(result.data["summary"])
+    path = project / "project.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert "u32" in text
+    path.write_text(text.replace("u32", "u64"), encoding="utf-8")
+    result = ci_check.run(project, options)
+    assert not result.ok
+    assert row.format("major", "failed") in str(result.data["summary"])
+    assert "message Reading / field time_ms: wire layout changed" in str(result.data["summary"])
+
+
 def test_an_invalid_project_stops_the_check(repository: Path) -> None:
     (repository / "project.yaml").write_text("schema_version: 1\nproject: 9x\n", encoding="utf-8")
     result = ci_check.run(repository, ci_check.CiOptions(base="HEAD", test=True))

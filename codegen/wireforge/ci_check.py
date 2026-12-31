@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from wireforge import service, test_project
-from wireforge.compat import project_step
+from wireforge.compat import NOTHING_COMPARED, project_step
+from wireforge.issues import errors_only
 from wireforge.loader import load_project
 from wireforge.service import BuildOptions, Result, ServiceError
 
@@ -47,34 +48,45 @@ def _status(result: Result | None) -> str:
     return PASSED if result.ok else FAILED
 
 
+def _compared(data: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
+    """Return name, version step and report of everything that was compared."""
+    project = data.get("project", {})
+    versions = (project.get("old_version"), project.get("new_version"))
+    step = f"project {project_step(versions, '→')}"
+    found = []
+    for item in data.get("interfaces", []):
+        origin = "" if item["renamed_from"] is None else f" (was {item['renamed_from']})"
+        change = f"{item['old_version']} → {item['new_version']}"
+        if item["new_version"] is None:
+            change = f"removed ({step})"
+        found.append((f"{item['interface']}{origin}", change, item))
+    if data.get("messages") is not None:
+        found.append(("messages outside compared interfaces", step, data["messages"]))
+    return found
+
+
 def _compat_section(compat: Result, base: str) -> list[str]:
     lines = [f"## Interfaces compared with `{base}`", ""]
-    interfaces = compat.data.get("interfaces", [])
-    if not interfaces:
-        return [*lines, "No interface in common.", ""]
+    if errors_only(compat.issues):
+        return [*lines, "Not compared: one of the two versions is not valid.", ""]
+    compared = _compared(compat.data)
+    if not compared:
+        return [*lines, f"{NOTHING_COMPARED.capitalize()}.", ""]
     lines += [
         "| Interface | Version | Needed bump | Actual bump | Result |",
         "|-----------|---------|-------------|-------------|--------|",
     ]
-    project = compat.data["project"]
-    for item in interfaces:
-        versions = f"{item['old_version']} → {item['new_version']}"
-        name = str(item["interface"])
-        if item["new_version"] is None:
-            step = project_step((project["old_version"], project["new_version"]), "→")
-            versions = f"removed (project {step})"
-        if item["renamed_from"] is not None:
-            name += f" (was {item['renamed_from']})"
+    for name, versions, item in compared:
         result = PASSED if item["version_ok"] else FAILED
         lines.append(
             f"| {name} | {versions} | {item['required_bump']} | {item['actual_bump']} | {result} |"
         )
     lines.append("")
-    for item in interfaces:
+    for name, _, item in compared:
         changes = item["changes"]
         if not changes:
             continue
-        lines += [f"### Changes of `{item['interface']}`", ""]
+        lines += [f"### Changes of `{name}`", ""]
         lines += [f"- {change}" for change in changes[:MAX_CHANGES]]
         if len(changes) > MAX_CHANGES:
             lines.append(f"- … and {len(changes) - MAX_CHANGES} more")

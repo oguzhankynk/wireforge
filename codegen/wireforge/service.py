@@ -366,19 +366,35 @@ def analyze(
     return Result(ok=True, issues=issues, data=report.to_dict(), text=text)
 
 
+def _report_data(report: compat.InterfaceReport) -> dict[str, object]:
+    return {
+        "old_version": report.old_version,
+        "new_version": report.new_version,
+        "required_bump": report.required_bump,
+        "actual_bump": report.actual_bump,
+        "version_ok": report.version_ok,
+        "changes": [str(change) for change in report.changes],
+        "advice": report.advice,
+    }
+
+
 def compatibility(
     old: Path, new: Path, interfaces: list[str] | None = None, node: str | None = None
 ) -> Result:
     """Compare two versions of a project; fails when a version bump is insufficient.
 
     With `node` only the interfaces of that unit are compared and the first line says whether the
-    unit is affected. A project with units ends the report with the affected units.
+    unit is affected. A project with units ends the report with the affected units. Messages that no
+    interface covers are checked against the project version (`data["messages"]`); they belong to
+    no unit, so with `node` the report only says that they changed.
     """
     reports, issues = compat.compare_paths(old, new, interfaces)
+    loose = next((item for item in reports if isinstance(item, compat.MessagesReport)), None)
+    valid = not errors_only(issues)
     known = {name for report in reports for name in report.nodes}
     affected = compat.affected_nodes(reports)
     lines = [_issues_text(issues)]
-    if node is not None and reports:
+    if node is not None and valid:
         if node not in known:
             message = f"node {node!r} takes part in no interface of either version"
             raise ServiceError(message)
@@ -390,26 +406,24 @@ def compatibility(
             lines.insert(1, f"  interfaces: {', '.join(report.name for report in touched)}\n")
             names = sorted({name for report in touched for name in report.messages})
             lines.insert(2, f"  messages: {', '.join(names) or '-'}\n")
-    data = []
-    for report in reports:
-        lines.append(report.text())
-        data.append(
-            {
-                "interface": report.name,
-                "renamed_from": report.renamed_from,
-                "old_version": report.old_version,
-                "new_version": report.new_version,
-                "required_bump": report.required_bump,
-                "actual_bump": report.actual_bump,
-                "version_ok": report.version_ok,
-                "changes": [str(change) for change in report.changes],
-                "advice": report.advice,
-            }
+    lines += [report.text() for report in reports]
+    if valid and not reports:
+        lines.append(f"{compat.NOTHING_COMPARED}\n")
+    if node is not None and loose is not None and loose.changes:
+        lines.append(
+            f"not checked for {node}: {len(loose.changes)} change(s) of messages outside compared "
+            "interfaces; compare without a node to see them\n"
         )
+    data = [
+        {"interface": item.name, "renamed_from": item.renamed_from, **_report_data(item)}
+        for item in reports
+        if item is not loose
+    ]
     if node is None and known:
         lines.append(f"affected nodes: {', '.join(affected) or 'none'}\n")
-    ok = not errors_only(issues) and all(report.version_ok for report in reports)
+    ok = valid and all(report.version_ok for report in reports)
     extra: dict[str, object] = {"interfaces": data, "affected_nodes": affected}
+    extra["messages"] = None if loose is None else _report_data(loose)
     if reports:
         before, after = reports[0].project_versions
         extra["project"] = {"old_version": before, "new_version": after}
