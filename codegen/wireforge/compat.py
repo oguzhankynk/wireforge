@@ -30,7 +30,7 @@ from wireforge import expr
 from wireforge.expr import ExprError
 from wireforge.issues import Issue, errors_only
 from wireforge.loader import load_project
-from wireforge.model import BUILTIN_BITS, Field, Interface, Project, Struct, Value
+from wireforge.model import BUILTIN_BITS, Field, Interface, InterfaceMessage, Project, Struct, Value
 from wireforge.validate import Validator, Variant
 
 if TYPE_CHECKING:
@@ -44,6 +44,7 @@ BUMP_FOR = {BREAKING: "major", COMPATIBLE: "minor", DOC: "patch"}
 BUMP_RANK = {"downgrade": -1, "none": 0, "patch": 1, "minor": 2, "major": 3}
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _MESSAGE = re.compile(r"/ message (\w+)")
+BYTE_BITS = 8
 NOTHING_COMPARED = "nothing was compared: neither version has an interface or a message"
 
 Pairs = tuple[tuple[str, str], ...]
@@ -341,6 +342,50 @@ class _Flattener:
             doc=_pairs({"description": item.description, "units": item.units}),
         )
 
+    def holds(self, condition: str | None) -> bool:
+        """Whether an `if:` condition holds in this variant (true when unknown)."""
+        if condition is None:
+            return True
+        try:
+            return expr.evaluate(expr.parse_condition(condition), self.variant.scope) != 0
+        except ExprError:
+            return True
+
+    def sends(self, entry: InterfaceMessage) -> bool:
+        """Whether an interface carries the message of this entry in this variant."""
+        message = self.project.messages.get(entry.name)
+        return self.holds(entry.condition) and (message is None or self.holds(message.condition))
+
+    def _leaves(self, fields: Iterable[Field]) -> Iterable[Field]:
+        for item in fields:
+            if self.validator.present(item, self.variant):
+                inner = self.project.types.get(item.type)
+                if inner is None:
+                    yield item
+                else:
+                    yield from self._leaves(inner.fields)
+
+    def order_matters(self, fields: Iterable[Field], key: str) -> bool:
+        """Whether another `endian` or `bit_order` changes the bytes of these fields.
+
+        The code of a user type sees both, so a user type counts for both.
+        """
+        group = 0
+        for item in self._leaves(fields):
+            if item.type in self.project.user_types:
+                return True
+            if item.bits is not None:
+                group += item.bits
+                if key == "bit_order" or group > BYTE_BITS:
+                    return True
+                continue
+            group = 0
+            enum = self.project.enums.get(item.type)
+            width = BUILTIN_BITS.get(item.type if enum is None else enum.type, 0)
+            if key == "endian" and width > BYTE_BITS:
+                return True
+        return False
+
     def fields(self, fields: Iterable[Field], prefix: str = "") -> list[_Element]:
         elements: list[_Element] = []
         for item in fields:
@@ -555,18 +600,41 @@ def _compare_elements(matching: _Matching, scope: _Scope, report: _Comparison) -
                 report.add(Change(BREAKING, where, "field inserted or moved"), scope.variant)
 
 
-def _effective(project: Project, interface: Interface | None, message: Struct, key: str) -> object:
+def _shared_order(project: Project, interface: Interface | None, key: str) -> str:
+    """Return the `endian` or `bit_order` of an interface: of its header, trailer and messages."""
+    builtin = {"endian": "big", "bit_order": "msb_first"}[key]
+    own = None if interface is None else getattr(interface, key)
+    return str(own or project.defaults.get(key) or builtin)
+
+
+def _effective(project: Project, interface: Interface | None, message: Struct, key: str) -> str:
     info = message.message
     own = getattr(info, key) if info is not None else None
-    builtin = {"endian": "big", "bit_order": "msb_first"}[key]
-    shared = None if interface is None else getattr(interface, key)
-    return own or shared or project.defaults.get(key) or builtin
+    return str(own or _shared_order(project, interface, key))
 
 
-def _message_ids(project: Project, interface: Interface) -> dict[str, int | None]:
+def _dormant(old: Interface, new: Interface, pairs: list[tuple[_Side, _Side]]) -> frozenset[str]:
+    """Return the messages that no compared profile of either version sends.
+
+    Their conditions are not respected: a build with other defines may still send them, so they
+    are compared as if they had none.
+    """
+    listed = {entry.name for entry in (*old.messages, *new.messages)}
+    for before, after in pairs:
+        listed -= {entry.name for entry in old.messages if before.flattener.sends(entry)}
+        listed -= {entry.name for entry in new.messages if after.flattener.sends(entry)}
+    return frozenset(listed)
+
+
+def _message_ids(
+    side: _Side, interface: Interface, dormant: frozenset[str] = frozenset()
+) -> dict[str, int | None]:
+    """Return the messages that the interface carries in this profile, and `dormant` ones."""
     ids: dict[str, int | None] = {}
     for entry in interface.messages:
-        message = project.messages.get(entry.name)
+        if entry.name not in dormant and not side.flattener.sends(entry):
+            continue
+        message = side.project.messages.get(entry.name)
         declared = message.message.id if message is not None and message.message else None
         ids[entry.name] = entry.id if entry.id is not None else declared
     return ids
@@ -610,26 +678,44 @@ def _match_fields(
     return _Matching(sides[0].flattener.fields(old or ()), sides[1].flattener.fields(new or ()))
 
 
-def _match_payloads(
-    old: Interface, new: Interface, sides: tuple[_Side, _Side]
-) -> dict[str, _Matching]:
-    """Match the fields of every message that both versions of an interface carry."""
-    before, after = sides[0].project.messages, sides[1].project.messages
-    names = _message_ids(sides[0].project, old).keys() & _message_ids(sides[1].project, new).keys()
-    return {
-        name: _match_fields(before[name].fields, after[name].fields, sides)
-        for name in sorted(names)
-    }
+def _compare_part_order(
+    part: str,
+    interfaces: tuple[Interface, Interface],
+    sides: tuple[_Side, _Side],
+    report: _Comparison,
+) -> None:
+    """Compare the byte and bit order of a header or trailer, which follow the interface."""
+    old, new = interfaces
+    for key in ("endian", "bit_order"):
+        before = _shared_order(sides[0].project, old, key)
+        after = _shared_order(sides[1].project, new, key)
+        if before != after and any(
+            side.flattener.order_matters(getattr(interface, part) or (), key)
+            for side, interface in zip(sides, interfaces, strict=True)
+        ):
+            where = f"interface {new.name} / {part}"
+            variant = sides[1].flattener.variant.name
+            report.add(Change(BREAKING, where, f"{key} {before} -> {after}"), variant)
 
 
 def _compare_frame(
-    old: Interface, new: Interface, sides: tuple[_Side, _Side], report: _Comparison
+    old: Interface,
+    new: Interface,
+    sides: tuple[_Side, _Side],
+    dormant: frozenset[str],
+    report: _Comparison,
 ) -> None:
     """Compare the header, the trailer and the messages, which can exchange fields."""
     where = f"interface {new.name}"
     header = _match_fields(old.header, new.header, sides)
     trailer = _match_fields(old.trailer, new.trailer, sides)
-    payloads = _match_payloads(old, new, sides)
+    ids = (_message_ids(sides[0], old, dormant), _message_ids(sides[1], new, dormant))
+    messages = (sides[0].project.messages, sides[1].project.messages)
+    payloads = {
+        name: _match_fields(messages[0][name].fields, messages[1][name].fields, sides)
+        for name in ids[1]
+        if name in ids[0]
+    }
     variant = sides[1].flattener.variant.name
     if (old.header is None) != (new.header is None):
         text = "added" if old.header is None else "removed"
@@ -641,40 +727,40 @@ def _compare_frame(
     around = (header, *payloads.values())
     scope = _Scope(f"{where} / trailer", trailing_ok=False, variant=variant, around=around)
     _compare_elements(trailer, scope, report)
-    _compare_messages(old, new, sides, _Frame(payloads, (header, trailer)), report)
+    for part in ("header", "trailer"):
+        _compare_part_order(part, (old, new), sides, report)
+    _compare_messages((old, new), sides, _Frame(ids, payloads, (header, trailer)), report)
 
 
 @dataclass(frozen=True)
 class _Frame:
-    """The matched fields of every common message and of the parts around the payload."""
+    """Message ids of both versions, matched payloads, and the matched parts around them."""
 
+    ids: tuple[dict[str, int | None], dict[str, int | None]]
     payloads: dict[str, _Matching]
     around: tuple[_Matching, ...]
 
 
 def _compare_messages(
-    old: Interface,
-    new: Interface,
+    interfaces: tuple[Interface, Interface],
     sides: tuple[_Side, _Side],
     frame: _Frame,
     report: _Comparison,
 ) -> None:
     variant = sides[1].flattener.variant.name
-    old_ids = _message_ids(sides[0].project, old)
-    new_ids = _message_ids(sides[1].project, new)
+    prefix = f"interface {interfaces[1].name}"
+    old_ids, new_ids = frame.ids
     for name in old_ids:
         if name not in new_ids:
-            report.add(
-                Change(BREAKING, f"interface {new.name} / message {name}", "removed"), variant
-            )
+            report.add(Change(BREAKING, f"{prefix} / message {name}", "removed"), variant)
     for name, identifier in new_ids.items():
-        where = f"interface {new.name} / message {name}"
+        where = f"{prefix} / message {name}"
         if name not in old_ids:
             report.add(Change(COMPATIBLE, where, "added"), variant)
             continue
         if old_ids[name] != identifier:
             report.add(Change(BREAKING, where, f"id {old_ids[name]} -> {identifier}"), variant)
-        _compare_message_body(name, (old, new), sides, frame, report)
+        _compare_message_body(name, interfaces, sides, frame, report)
 
 
 def _compare_message_body(
@@ -712,7 +798,7 @@ def _signature(side: _Side, interface: Interface) -> tuple[object, ...]:
     """Return what identifies an interface apart from its name: header, framing and message ids."""
     framing = interface.framing
     header = interface.header
-    ids = _message_ids(side.project, interface)
+    ids = _message_ids(side, interface)
     return (
         None if header is None else tuple(item.layout for item in side.flattener.fields(header)),
         framing.kind,
@@ -774,9 +860,11 @@ def compare_interface(
     if renamed_from is not None:
         text = f"renamed from {renamed_from} (the name is not on the wire)"
         comparison.add(Change(COMPATIBLE, f"interface {name}", text), "")
-    for sides in comparison.pairs():
+    pairs = comparison.pairs()
+    dormant = _dormant(before, after, pairs)
+    for sides in pairs:
         _compare_framing(before, after, sides, comparison)
-        _compare_frame(before, after, sides, comparison)
+        _compare_frame(before, after, sides, dormant, comparison)
     if before.description != after.description:
         comparison.add(Change(DOC, f"interface {name}", "description changed"), "")
     _compare_units(before, after, comparison)
@@ -812,15 +900,40 @@ def _users(project: Project, name: str) -> list[Interface]:
     ]
 
 
-def _orders(project: Project, message: Struct, key: str) -> set[str]:
+def _orders(side: _Side, message: Struct, key: str) -> set[str]:
     """Return every `endian` or `bit_order` the message is sent with."""
-    users = _users(project, message.name)
+    listed = _users(side.project, message.name)
+    users = [user for user in listed if message.name in _message_ids(side, user)] or listed
     if not users:
-        return {str(_effective(project, None, message, key))}
-    return {str(_effective(project, user, message, key)) for user in users}
+        return {_effective(side.project, None, message, key)}
+    return {_effective(side.project, user, message, key) for user in users}
 
 
-def _compare_loose_message(name: str, sides: tuple[_Side, _Side], report: _Comparison) -> None:
+def _compare_loose_message(
+    name: str, pairs: list[tuple[_Side, _Side]], report: _Comparison
+) -> None:
+    """Compare a message of both projects in the profiles that have it (all when none has it)."""
+    exists = [
+        (
+            before.flattener.holds(before.project.messages[name].condition),
+            after.flattener.holds(after.project.messages[name].condition),
+        )
+        for before, after in pairs
+    ]
+    dormant = not any(old or new for old, new in exists)
+    for sides, (old, new) in zip(pairs, exists, strict=True):
+        if dormant or (old and new):
+            _compare_loose_definition(name, sides, report)
+        elif old or new:
+            change = (
+                Change(BREAKING, f"message {name}", "removed")
+                if old
+                else Change(COMPATIBLE, f"message {name}", "added")
+            )
+            report.add(change, sides[1].flattener.variant.name)
+
+
+def _compare_loose_definition(name: str, sides: tuple[_Side, _Side], report: _Comparison) -> None:
     """Compare a message of both projects without an interface around it."""
     old, new = sides[0].project, sides[1].project
     before, after = old.messages[name], new.messages[name]
@@ -832,8 +945,8 @@ def _compare_loose_message(name: str, sides: tuple[_Side, _Side], report: _Compa
         report.add(Change(BREAKING, where, f"id {old_id} -> {new_id}"), variant)
     for key in ("endian", "bit_order"):
         # An interface may set the order of its messages; the old order has to stay available.
-        old_values = _orders(old, before, key)
-        new_values = _orders(new, after, key)
+        old_values = _orders(sides[0], before, key)
+        new_values = _orders(sides[1], after, key)
         if not old_values <= new_values:
             text = f"{key} {'/'.join(sorted(old_values))} -> {'/'.join(sorted(new_values))}"
             report.add(Change(BREAKING, where, text), variant)
@@ -861,8 +974,7 @@ def _compare_loose_messages(
     pairs = comparison.pairs()
     for name, users in loose.items():
         if name in new.messages:
-            for sides in pairs:
-                _compare_loose_message(name, sides, comparison)
+            _compare_loose_message(name, pairs, comparison)
         elif not users:
             comparison.add(Change(BREAKING, f"message {name}", "removed"), "")
     for name in added:

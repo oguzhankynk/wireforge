@@ -167,7 +167,8 @@ Interface compatibility (`python -m wireforge.compat OLD NEW [--interface NAME]`
 profile and classifies every difference:
 - **breaking** (requires a major bump): any wire layout change of a header, trailer or message field (type, bits,
   occurs, const, reserved, checksum, role), inserted/removed/reordered fields, changed `min`/`max` or enum values,
-  message id, effective endian or bit order, framing kind/sizes/`length_counts`, direction, removed messages;
+  message id, effective endian or bit order of a message, or of a header or trailer whose bytes depend on it, framing
+  kind/sizes/`length_counts`, direction, removed messages;
   fields appended to a message unless the old interface has `allow_trailing_bytes: true`; fields that moved (see below);
 - **compatible** (minor): renamed fields, changed defaults, added messages, `resync` or `allow_trailing_bytes` changes,
   appended fields that old receivers ignore;
@@ -181,6 +182,14 @@ both are breaking. This also holds across structs and between the header, the pa
 for an appended field whose name left another place. A name that stayed at its old place does not count there: when two
 structs have an `x`, one of them can rename it. Two independent renames that happen to pass a name from one struct to
 another are reported as a move; a false alarm is preferred to a missed break.
+
+A header and a trailer have the byte and bit order of their interface (or of `defaults`). A change of `endian` is reported
+for them when a field or a bit group is wider than one byte, a change of `bit_order` when a field has `bits`; a user type
+counts for both, because its code sees them.
+
+`if:` conditions are evaluated per profile, also those of messages and of the entries in `interfaces.<name>.messages`: a
+message that a profile no longer has is removed (breaking), one that it gains is added (compatible). A message that no
+compared profile of either version has is compared as if it had no condition, since a build can override the defines.
 
 Interfaces are matched by name. A removed and an added interface with the same header layout, framing (kind, sizes,
 `length_counts`) and message ids in every profile are **one renamed interface**: the name is not on the wire, so the
