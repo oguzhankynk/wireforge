@@ -32,6 +32,21 @@ members are `uint8_t` ... `int64_t`, `bool`, `char`, `float`, `double`, earlier 
 uses is a message. Pointers, unions, unknown types and non-integer defines are reported with file and line; nothing
 is written then. Sample: `examples/icd/sensors.h`.
 
+The fields follow each other without padding, whether the struct is packed or not: a packed struct
+(`__attribute__((packed))` or `__packed__` before the name or after the closing brace, `[[gnu::packed]]`, `__packed`,
+`#pragma pack`) gives the same fields as the plain one. If the padding of a struct that is not packed is part of your
+format, add it as reserved fields. Attributes that can change the layout (`aligned(n)`, `alignas(n)`,
+`__declspec(align(n))`, `scalar_storage_order`) and attributes the importer does not know are reported.
+
+A struct or named enum in another form is reported too: a macro in the definition (`struct PACKED name`,
+`PACKED_STRUCT(name)`), several names (`typedef struct { ... } A, *B;`), a variable, a definition or a preprocessor line
+(`#ifdef`) inside a struct, or two different definitions of one name. A macro in front of the keyword
+(`PACKED struct name`) is not looked at, and a macro that replaces the keyword is recognised only when `struct` or
+`union` is part of it. Declarations, functions with their bodies and enums without a name are passed over.
+
+A header without a struct gives a project with its enums and defines, and a note that it has no messages (`notes` in the
+`--json` output). A header from which nothing is imported is an error.
+
 The importers write the definition only; byte order, interfaces, framing and checksums are added afterwards in the
 editor, the CLI (`wireforge set/upsert`) or by hand.
 
