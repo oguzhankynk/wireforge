@@ -129,6 +129,87 @@ def needs_frame_check(interface: Interface) -> bool:
     )
 
 
+LARGEST_LIMITED_ID = 0xFFFFFFFF  # width of PayloadLimit::message_id
+
+
+@dataclass(frozen=True)
+class LimitedMessage:
+    """A received message whose payload size the frame decoder checks, and which bounds it uses."""
+
+    name: str
+    identifier: int
+    condition: str | None
+    minimum: bool
+    maximum: bool
+
+
+def _enforces_minimum(project: Project, fields: Iterable[Field]) -> bool:
+    """Whether the decoder of these fields refuses every payload below the smallest wire size.
+
+    It does except for `occurs.min` of a dynamic `char` array, which only the encoder checks.
+    """
+    for item in fields:
+        occurs = item.occurs
+        dynamic = occurs is not None and (occurs.count is not None or occurs.fill)
+        if item.type == "char" and dynamic and occurs is not None and occurs.min not in (None, 0):
+            return False
+        inner = project.types.get(item.type)
+        if inner is not None and not _enforces_minimum(project, inner.fields):
+            return False
+    return True
+
+
+def _header_is_checksummed(interface: Interface) -> bool:
+    """Whether every frame carries a checksum that covers its header.
+
+    Generated code has at most one frame checksum, in the trailer. One over the payload alone says
+    nothing about the id and length that a false header claims.
+    """
+    return any(
+        item.checksum is not None
+        and item.checksum.scope == "header_and_payload"
+        and item.condition is None
+        for item in interface.trailer
+    )
+
+
+def limited_messages(project: Project, interface: Interface) -> list[LimitedMessage]:
+    """Return the messages whose length the frame decoder checks by message id, sorted by id.
+
+    Only a payload that the receiver would refuse in any case may be refused early, and only where
+    the frames after it are still found. So there is no check
+
+    - without `resync: true`, where a refusal drops everything received so far, and without sync
+      bytes, where the next frame start could not be found;
+    - without a checksum over header and payload: the payload of a refused frame is searched for a
+      frame start, and a sync value in it could start a false frame that takes good frames with it;
+    - without a message id in the header, because the frames of an interface may then share the line
+      with frames of other kinds;
+    - for messages this unit only sends: they are not decoded, whatever their size is;
+    - of the maximum with `allow_trailing_bytes`, and of the minimum with `trim_trailing_zeros`.
+    """
+    framing = interface.framing
+    has_id = any(item.role == "message_id" for item in interface.header or ())
+    maximum = not interface.allow_trailing_bytes
+    if framing.kind != "sync_length" or not framing.resync or not has_id:
+        return []
+    if not _header_is_checksummed(interface):
+        return []
+    way = entry_directions(project, interface)
+    found = []
+    for entry in interface.messages:
+        message = project.messages[entry.name]
+        identifier = entry.id
+        if identifier is None and message.message is not None:
+            identifier = message.message.id
+        minimum = not interface.trim_trailing_zeros and _enforces_minimum(project, message.fields)
+        if way[entry.name] == "send" or not (minimum or maximum):
+            continue
+        if identifier is not None and identifier <= LARGEST_LIMITED_ID:
+            found.append(LimitedMessage(entry.name, identifier, entry.condition, minimum, maximum))
+    return sorted(found, key=lambda item: item.identifier)
+
+
 def version_namespace(version: str) -> str:
     """Namespace of an interface version: 1.2.0 -> v1_2."""
     major, minor, _ = version.split(".")
@@ -161,6 +242,7 @@ class InterfaceHeader:
         self.received = [e for e in self.entries if way[e.name] in ("receive", "both")]
         self.passive = [e for e in self.entries if way[e.name] == "send"]
         self.counters = interface.message_counters
+        self.limited = limited_messages(project, interface)
 
     # --- layout ---------------------------------------------------------------------------------
 
@@ -272,6 +354,7 @@ class InterfaceHeader:
         headers: tuple[str, ...] = ("dispatcher", "frame_decoder", "link", "unhandled")
         headers += ("lock",) if iface.message_counters else ()
         headers += ("payload_trim",) if iface.trim_trailing_zeros else ()
+        arrays = ["#include <array>"] if self.limited else []
         includes = [f"#include <wireforge/{h}.hpp>" for h in headers]
         self._lines(
             [
@@ -289,6 +372,7 @@ class InterfaceHeader:
                 *includes,
                 "",
                 "#include <algorithm>",
+                *arrays,
                 "#include <cstddef>",
                 "#include <cstdint>",
                 "#include <utility>",
@@ -444,6 +528,44 @@ class InterfaceHeader:
             f"using Decoder = wireforge::FrameDecoder<{algorithm}>;",
         ]
 
+    def _payload_limits(self) -> list[str]:
+        """Return the payload sizes per message id that the frame decoder checks a length with."""
+        id_field = self._role("message_id")
+        if not self.limited or id_field is None:
+            return []
+        lines = [
+            "/// @brief Possible payload sizes of the received messages, sorted by message id.",
+            f"inline constexpr std::array<wireforge::PayloadLimit, {len(self.limited)}U>",
+            "    kPayloadLimitEntries{{",
+        ]
+        for item in self.limited:
+            tag = f"wireforge::type_tag<{item.name}>"
+            low = f"min_wire_size({tag})" if item.minimum else "0U"
+            high = f"max_wire_size({tag})" if item.maximum else "wireforge::kNoPayloadMaximum"
+            entry = [
+                f"    wireforge::payload_limit({item.identifier}U, {low},",
+                f"        {high}),",
+            ]
+            if item.condition is not None:
+                # Without the message its id is unknown and has no limits.
+                entry = [
+                    f"#if {self.names.condition(item.condition)}",
+                    *entry,
+                    "#else",
+                    f"    wireforge::payload_limit({item.identifier}U, 0U,",
+                    "        wireforge::kNoPayloadMaximum),",
+                    "#endif",
+                ]
+            lines += entry
+        return [
+            *lines,
+            "}};",
+            "/// @brief Lets the frame decoder refuse a length that its message id cannot have.",
+            "inline constexpr wireforge::PayloadLimitTable kPayloadLimits{",
+            f"    {{{id_field.offset}U, {id_field.width}U}},",
+            "    wireforge::Span<const wireforge::PayloadLimit>(kPayloadLimitEntries)};",
+        ]
+
     def _frame_types(self) -> None:
         if self.interface.framing.kind == "none":
             lines = [
@@ -451,7 +573,7 @@ class InterfaceHeader:
                 "using Decoder = wireforge::Unframed;",
             ]
         else:
-            lines = self._frame_format()
+            lines = [*self._frame_format(), *self._payload_limits()]
         id_field = self._role("message_id")
         if id_field is not None:
             lines += [
@@ -1052,7 +1174,7 @@ class InterfaceHeader:
         decoder = (
             "Decoder decoder_{};"
             if self.interface.framing.kind == "none"
-            else ("Decoder decoder_{kFrameFormat};")
+            else f"Decoder decoder_{{kFrameFormat{', kPayloadLimits' if self.limited else ''}}};"
         )
         dispatcher = (
             "Dispatcher dispatcher_{kHeaderLayout};"

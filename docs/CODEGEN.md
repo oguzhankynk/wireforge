@@ -195,7 +195,8 @@ link.poll();                                         // calls app.onCommandRecei
 - Every message has a virtual `on<Message>Raw(const wireforge::RawMessage& raw)` in `Handler`. Its default decodes
   `raw.payload` and calls `on<Message>Received` when the decode succeeds, and returns the decode status. Override it to
   take the bytes without decoding: framing, the frame checksum and the message id were checked, the payload was not
-  (no size, constant, range or payload checksum check). `raw.frame` is the whole frame. Call
+  (no constant, range or payload checksum check, and a size check only where the frame decoder makes one: docs/RUNTIME.md,
+  "Checking the length against the message id"). `raw.frame` is the whole frame. Call
   `Handler::on<Message>Raw(raw)` from an override to get both. The spans point into the link's receive buffer and are
   valid only during the call.
 
@@ -238,7 +239,9 @@ The language of a unit is its `language` (`cpp` or `c`), else the one of the com
   the default does nothing (C: the `on_unhandled` member of the handler, `NULL` means "only count"). It gets a valid frame
   that reaches no received callback: an unknown message id, a message that is not for this unit, or a payload the default
   `on<Name>Raw` could not decode (`UnhandledReason::DecodeError`). Frames the frame decoder rejects (checksum, length,
-  lost sync) do not reach it; the link counts them in `rx_rejected`.
+  lost sync) do not reach it; the link counts them in `rx_rejected`. With `resync: true` and a
+  checksum over header and payload that includes a frame whose length its message id cannot have (docs/RUNTIME.md,
+  "Checking the length against the message id").
 - **`Endpoint::send`.** `endpoint.send(link, message, header)` encodes the message and sends it on a link; it exists for
   every message that can be sent, in every project. The older `encode_frame` with `link.send(...)` still works.
 - **Link counters.** `LinkCounters` (C: `wf_link_counters`) has `rx_frames`, `rx_rejected`, `rx_unknown_id`,
@@ -382,7 +385,7 @@ that the reason is reviewed. `kind: rule` entries are accepted by the schema and
 
 ## Differential and fuzz testing
 `python -m wireforge.differential <project> --harness <dir>/<project>_diff[_<profile>] [--profile P] [--plugins F]
-[--seed N] [--values N] [--mutations N] [--frames N] [--regressions DIR]` sends inputs to the generated harness and
+[--seed N] [--values N] [--mutations N] [--frames N] [--kinds MFS] [--regressions DIR]` sends inputs to the generated harness and
 compares every answer with the reference codec:
 
 - payloads (`M <message> <hex>`): random valid values of every message (every field random inside its range, random
@@ -393,14 +396,19 @@ compares every answer with the reference codec:
   reference accepts must be dispatched with the same payload, a frame it rejects must not be dispatched cleanly
   (the stream decoder may split a rejected frame differently). Interfaces that resynchronise without sync bytes get
   only valid frames, and appended bytes are not used on framed interfaces (they start the next frame of a stream);
+- streams (`S <interface> <hex>`): good frames, frames of a wrong size with a matching length and checksum, mutated frames
+  and garbage, sent in chunks of different sizes; the numbers of frames and errors and the last payload must equal those
+  of the reference receiver (`wireforge.stream`). Only for `sync_length` interfaces with `resync: true`, where the result
+  does not depend on the chunks;
 - stored inputs in `--regressions` are replayed first and new mismatches are appended to `found.txt` there
   (`tests/regressions/<project>/<profile or default>/`).
 
 `--fuzz-seeds DIR` writes the golden payloads and frames as seeds of the generated fuzz target. The random generator is
 a deterministic xorshift, so a seed reproduces a run. The runtime has its own fuzz targets (`tests/fuzz/`, preset
 `fuzz`): `checksum_fuzz` (table and bitwise CRC engines agree, split updates equal one-shot updates, six CRC
-variants) and `frame_decoder_fuzz` (three framings streamed in random chunks; every delivered frame is complete, has
-the sync value and a correct checksum, the ring always gets free space).
+variants) and `frame_decoder_fuzz` (three framings, one of them also with payload limits, streamed in random chunks;
+every delivered frame is complete, has the sync value, a correct checksum and a possible size, the ring always gets free
+space).
 
 Gates: `quality/run_generated_tests.sh` runs the differential test for every example and profile;
 `quality/run_fuzz.sh` builds all fuzz targets with Clang and runs each for `WIREFORGE_FUZZ_SECONDS` (20 locally, 60 in

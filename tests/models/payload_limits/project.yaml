@@ -1,0 +1,124 @@
+# Interfaces on which the frame decoder checks the length against the message id, and next to them
+# the ones on which it checks less or nothing (docs/RUNTIME.md, "Frame decoding").
+schema_version: 1
+project: payload_limits
+version: "0.1.0"
+namespace: models::limits
+defaults: { endian: little }
+
+checksums:
+  crc16: { algo: crc, width: 16, poly: 0x1021, init: 0xFFFF, refin: false, refout: false, xorout: 0x0000, check: 0x29B1 }
+
+messages:
+  Reading:
+    id: 0x01
+    fields:
+      - { name: node, type: u8, min: 1, max: 32, default: 1 }
+      - { name: time_ms, type: u32, units: ms }
+      - { name: temperature, type: i16, min: -4000, max: 12500, units: cdegC }
+      - { name: status, type: u8 }
+  Track:
+    id: 0x02
+    fields:
+      - { name: count, type: u8 }
+      - { name: points, type: u16, occurs: { max: 6, min: 1, count: count }, default: [7] }
+  Blob:
+    id: 0x03
+    fields:
+      - { name: channel, type: u8 }
+      - { name: data, type: u8, occurs: { max: 12, fill: true } }
+  Cmd:
+    id: 0x04
+    fields:
+      - { name: code, type: u16 }
+
+interfaces:
+  uart:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u16, const: 0x55AA, role: sync }
+        - { name: length, type: u8, role: payload_length }
+        - { name: msg_id, type: u8, role: message_id }
+    trailer:
+      fields:
+        - { name: crc, type: u16, checksum: { use: crc16, covers: { scope: header_and_payload } } }
+    framing: { kind: sync_length, max_frame_size: 32, resync: true }
+    messages: [Reading]
+  # A wide id in another byte order, a length of the whole frame, sizes that vary, ids out of order.
+  wide:
+    version: "1.0.0"
+    direction: both
+    endian: big
+    header:
+      fields:
+        - { name: sync, type: u8, const: 0x7E, role: sync }
+        - { name: msg_id, type: u32, role: message_id }
+        - { name: sequence, type: u8, role: sequence }
+        - { name: length, type: u16, role: payload_length }
+    trailer:
+      fields:
+        - { name: crc, type: u16, checksum: { use: crc16, covers: { scope: header_and_payload } } }
+    framing: { kind: sync_length, max_frame_size: 48, length_counts: frame, resync: true }
+    messages:
+      - { name: Track, id: 0xFFFFFFFF }
+      - { name: Reading, id: 0x3 }
+      - { name: Blob, id: 0x10002 }
+  # Longer payloads are accepted, shorter ones are not.
+  open:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u16, const: 0x55AA, role: sync }
+        - { name: msg_id, type: u8, role: message_id }
+        - { name: length, type: u8, role: payload_length }
+    trailer:
+      fields:
+        - { name: crc, type: u16, checksum: { use: crc16, covers: { scope: header_and_payload } } }
+    framing: { kind: sync_length, max_frame_size: 40, length_counts: payload_and_trailer, resync: true }
+    allow_trailing_bytes: true
+    messages: [Reading, Track]
+  # Shorter payloads are accepted, longer ones are not.
+  trimmed:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u8, const: 0xFD, role: sync }
+        - { name: length, type: u8, role: payload_length }
+        - { name: msg_id, type: u16, role: message_id }
+    trailer:
+      fields:
+        - { name: crc, type: u16, checksum: { use: crc16, covers: { scope: header_and_payload } } }
+    framing: { kind: sync_length, max_frame_size: 40, resync: true }
+    trim_trailing_zeros: true
+    messages: [Reading]
+  # Without resync a rejected length drops all buffered bytes: no check against the id.
+  strict:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u16, const: 0x55AA, role: sync }
+        - { name: length, type: u8, role: payload_length }
+        - { name: msg_id, type: u8, role: message_id }
+    trailer:
+      fields:
+        - { name: crc, type: u16, checksum: { use: crc16, covers: { scope: header_and_payload } } }
+    framing: { kind: sync_length, max_frame_size: 32 }
+    messages: [Reading]
+  # Without a checksum a sync value in a refused payload could start a false frame: no check either.
+  bare:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u8, const: 0x7E, role: sync }
+        - { name: length, type: u8, role: payload_length }
+        - { name: msg_id, type: u8, role: message_id }
+    framing: { kind: sync_length, max_frame_size: 64, resync: true }
+    messages:
+      - Reading
+      - { name: Cmd, id: 0x2 }

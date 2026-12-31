@@ -64,6 +64,27 @@ constexpr FrameFormat kFixed{FramingKind::Fixed,
                              ChecksumCoverage::Payload,
                              true};
 
+// kSyncLength with an id before the length, for a decoder with payload limits.
+constexpr FrameFormat kWithId{FramingKind::SyncLength,
+                              Endian::Big,
+                              4U,
+                              2U,
+                              kMaxFrame,
+                              {0U, 2U},
+                              0xA55AU,
+                              {3U, 1U},
+                              LengthCounts::Payload,
+                              0U,
+                              ChecksumCoverage::HeaderAndPayload,
+                              true};
+constexpr std::array<wireforge::PayloadLimit, 3> kLimitEntries{{
+    wireforge::payload_limit(1U, 8U, 8U),
+    wireforge::payload_limit(2U, 1U, wireforge::kNoPayloadMaximum),
+    wireforge::payload_limit(0x42U, 0U, 5U),
+}};
+constexpr wireforge::PayloadLimitTable kLimits{{2U, 1U},
+                                               Span<const wireforge::PayloadLimit>(kLimitEntries)};
+
 [[noreturn]] void invalid_frame() noexcept {
     std::abort();
 }
@@ -90,9 +111,20 @@ void check_frame(const FrameFormat& format, Span<const std::uint8_t> frame, bool
     }
 }
 
+// A frame within the limits, or of an id without limits.
+void check_limits(Span<const std::uint8_t> frame) noexcept {
+    const std::size_t payload = frame.size() - kWithId.header_size - kWithId.trailer_size;
+    const std::uint8_t id = frame[2];
+    if ((id == 1U && payload != 8U) || (id == 2U && payload < 1U) ||
+        (id == 0x42U && payload > 5U)) {
+        invalid_frame();
+    }
+}
+
 template <typename Checksum>
-void stream(const FrameFormat& format, Span<const std::uint8_t> input, bool crc) noexcept {
-    wireforge::FrameDecoder<Checksum> decoder(format);
+void stream(wireforge::FrameDecoder<Checksum> decoder, Span<const std::uint8_t> input,
+            bool crc) noexcept {
+    const FrameFormat format = decoder.format();
     wireforge::StaticSpscByteRing<2U * kMaxFrame> ring;
     std::array<std::uint8_t, kMaxFrame> out{};
     std::size_t offset = 0U;
@@ -107,6 +139,9 @@ void stream(const FrameFormat& format, Span<const std::uint8_t> input, bool crc)
             }
             if (status == Status::Ok) {
                 check_frame(format, Span<const std::uint8_t>(out.data(), size), crc);
+                if (format.header_size == kWithId.header_size) {
+                    check_limits(Span<const std::uint8_t>(out.data(), size));
+                }
             } else if (size != 0U) {
                 invalid_frame();
             }
@@ -122,8 +157,10 @@ void stream(const FrameFormat& format, Span<const std::uint8_t> input, bool crc)
 /// @brief libFuzzer entry point.
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     const Span<const std::uint8_t> input(data, size);
-    stream<Crc16>(kSyncLength, input, true);
-    stream<wireforge::NoChecksum>(kLengthPrefixed, input, false);
-    stream<wireforge::NoChecksum>(kFixed, input, false);
+    stream<Crc16>(wireforge::FrameDecoder<Crc16>(kSyncLength), input, true);
+    stream<Crc16>(wireforge::FrameDecoder<Crc16>(kWithId, kLimits), input, true);
+    stream<wireforge::NoChecksum>(wireforge::FrameDecoder<>(kWithId, kLimits), input, false);
+    stream<wireforge::NoChecksum>(wireforge::FrameDecoder<>(kLengthPrefixed), input, false);
+    stream<wireforge::NoChecksum>(wireforge::FrameDecoder<>(kFixed), input, false);
     return 0;
 }

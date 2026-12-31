@@ -898,10 +898,7 @@ class ReferenceCodec:
         self._encode_struct(
             head, header_fields, values, "/header", _Ctx(settings, _Scopes(payload))
         )
-        scopes = _Scopes(payload, bytes(head) + payload)
-        tail = bytearray()
-        self._encode_struct(tail, iface.trailer, {}, "/trailer", _Ctx(settings, scopes))
-        frame = bytes(head) + payload + bytes(tail)
+        frame = bytes(head) + payload + self.frame_trailer(interface, bytes(head), payload)
         self._check_frame_size(iface, len(frame))
         return frame
 
@@ -917,6 +914,31 @@ class ReferenceCodec:
             if identifier == received:
                 return name
         _fail("UnknownMessageId", "/header/" + id_field.name, f"id {received!r}")
+
+    def frame_trailer(self, interface: str, header: bytes, payload: bytes) -> bytes:
+        """Return the trailer, checksum included, that belongs to these header and payload bytes."""
+        iface = self._interface(interface)
+        scopes = _Scopes(payload, header + payload)
+        tail = bytearray()
+        ctx = _Ctx(self.interface_settings(iface), scopes)
+        self._encode_struct(tail, iface.trailer, {}, "/trailer", ctx)
+        return bytes(tail)
+
+    def frame_checksum_matches(self, interface: str, data: bytes) -> bool:
+        """Whether the checksum in the trailer of a complete frame is correct (True without one)."""
+        iface = self._interface(interface)
+        settings = self.interface_settings(iface)
+        header_size = self._part_size(iface.header or (), settings)
+        end = len(data) - self._part_size(iface.trailer, settings)
+        expected = self.frame_trailer(interface, data[:header_size], data[header_size:end])
+        offset = 0
+        for item in iface.trailer:
+            width = BUILTIN_BITS[self._base(item)] // BYTE_BITS
+            received = data[end + offset : end + offset + width]
+            if item.checksum is not None and received != expected[offset : offset + width]:
+                return False
+            offset += width
+        return True
 
     def decode_frame(self, interface: str, data: bytes) -> DecodedFrame:
         """Decode one complete frame (as delimited by the frame decoder)."""

@@ -9,10 +9,13 @@ line:
   decode failed);
 - `F <interface> <hex>`: send the bytes as one frame through a loopback link of the interface;
   answer `<frames> <errors> <hex>`, the dispatched frames, the rejected frames and the
-  re-encoded payload of the last received message (`-` when none).
+  re-encoded payload of the last received message (`-` when none);
+- `S <interface> <hex>`: the same for a byte stream of several frames, which arrives in chunks of
+  different sizes with a poll after each.
 
 This module produces the inputs: random valid values, the boundary values of `wireforge.test_cases`,
-random mutations of valid payloads and frames, and every stored regression. It computes the
+random mutations of valid payloads and frames, streams of good and bad frames on the interfaces that
+resynchronise, and every stored regression. It computes the
 expected answers with the reference codec, runs the harness and reports every difference. Inputs
 that differ are written to the regression directory, which is replayed by every later run.
 """
@@ -25,25 +28,27 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from wireforge import expr, golden
 from wireforge.codec import FLOAT32_MAX, CodecError, ReferenceCodec
 from wireforge.expr import ExprError
 from wireforge.loader import load_project
 from wireforge.model import FLOAT_TYPES, Field, Interface, Project, Struct
+from wireforge.stream import StreamReceiver
 from wireforge.test_cases import cases as boundary_cases
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from wireforge.codec import ChecksumPlugin
+    from wireforge.codec import ChecksumPlugin, DecodedFrame
 
 OK = "Ok"
 FRAME_WORDS = 3
 NONE = "-"
 CHAR_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-"
 MAX_EXTRA_BYTES = 4
+STREAM_PARTS = 6
 BYTE_VALUES = 256
 MASK64 = (1 << 64) - 1
 UNIT = float(1 << 53)
@@ -92,7 +97,7 @@ class Rng:
 
 @dataclass(frozen=True)
 class Request:
-    """One harness input: `kind` is `M` (message payload) or `F` (frame)."""
+    """One harness input: `kind` is `M` (message payload), `F` (frame) or `S` (stream)."""
 
     kind: str
     target: str
@@ -250,6 +255,7 @@ class Oracle:
     def __init__(self, codec: ReferenceCodec) -> None:
         """Answer requests with `codec`."""
         self.codec = codec
+        self.receivers: dict[str, StreamReceiver] = {}
 
     def message(self, name: str, data: bytes) -> Expectation:
         """Answer an `M` request."""
@@ -273,16 +279,30 @@ class Oracle:
             frame = self.codec.decode_frame(interface, data)
         except CodecError:
             return Expectation("rejected", exact=False)
+        return Expectation(f"1 0 {self._again(interface, frame)}")
+
+    def _again(self, interface: str, frame: DecodedFrame) -> str:
+        """Return the payload of a received message as the harness prints it: encoded again."""
         try:
             payload = self.codec.encode_message(frame.message, frame.value, interface).hex()
         except CodecError:
             payload = ""  # received, but the value does not encode (decode without range checks)
-        return Expectation(f"1 0 {payload or NONE}")
+        return payload or NONE
+
+    def stream(self, interface: str, data: bytes) -> Expectation:
+        """Answer an `S` request: every frame and every rejection counts."""
+        if interface not in self.receivers:
+            self.receivers[interface] = StreamReceiver(self.codec, interface)
+        received = self.receivers[interface].receive(data)
+        last = self._again(interface, received.frames[-1]) if received.frames else NONE
+        return Expectation(f"{len(received.frames)} {len(received.errors)} {last}")
 
     def expect(self, request: Request) -> Expectation:
         """Answer any request."""
         if request.kind == "M":
             return self.message(request.target, request.data)
+        if request.kind == "S":
+            return self.stream(request.target, request.data)
         return self.frame(request.target, request.data)
 
 
@@ -331,6 +351,27 @@ def _resyncs_blindly(interface: Interface) -> bool:
     framing = interface.framing
     has_sync = any(item.role == "sync" for item in interface.header or ())
     return framing.kind != "none" and framing.resync and not has_sync
+
+
+def _resized(receiver: StreamReceiver, frame: bytes, rng: Rng) -> bytes:
+    """Return a frame with a wrong payload size, and a length and a checksum that match it.
+
+    Header and payload stay as they are, but the payload is cut or extended.
+    """
+    interface = receiver.interface
+    header_size, trailer_size = receiver.layout.header_size, receiver.layout.trailer_size
+    length = receiver.length
+    if length is None:
+        return frame
+    room = receiver.layout.max_frame - receiver.overhead
+    size = rng.randint(0, min(room, (1 << (length.width * 8)) - 1 - receiver.overhead))
+    payload = (frame[header_size : len(frame) - trailer_size] + bytes(room))[:size]
+    counted = {"payload": 0, "payload_and_trailer": trailer_size, "frame": receiver.overhead}
+    value = size + counted[interface.framing.length_counts]
+    end = length.offset + length.width
+    order: Literal["little", "big"] = "little" if receiver.little else "big"
+    header = frame[: length.offset] + value.to_bytes(length.width, order) + frame[end:header_size]
+    return header + payload + receiver.codec.frame_trailer(interface.name, header, payload)
 
 
 def _holds(codec: ReferenceCodec, condition: str | None) -> bool:
@@ -418,6 +459,43 @@ class Generator:
                         for data in _mutations(frame, self.rng, mutations, extend=extend)
                     ]
         return requests
+
+    def stream_requests(self, count: int) -> list[Request]:
+        """Return streams of good frames, frames of a wrong size, broken frames and garbage.
+
+        Only for interfaces that find the next frame after an error by its sync bytes: elsewhere
+        the result depends on the chunks in which a stream arrives.
+        """
+        requests = []
+        for name, interface in sorted(self.project.interfaces.items()):
+            if interface.framing.kind != "sync_length" or not interface.framing.resync:
+                continue
+            messages = [
+                self.project.messages[entry.name]
+                for entry in interface.messages
+                if _holds(self.codec, entry.condition)
+                and _holds(self.codec, self.project.messages[entry.name].condition)
+            ]
+            receiver = StreamReceiver(self.codec, name)
+            for _ in range(count * len(messages)):
+                parts = [self._stream_part(receiver, messages) for _ in range(STREAM_PARTS)]
+                requests.append(Request("S", name, b"".join(parts)))
+        return requests
+
+    def _stream_part(self, receiver: StreamReceiver, messages: list[Struct]) -> bytes:
+        """Return one piece of a stream; about every other one is a good frame."""
+        message = messages[self.rng.randrange(len(messages))]
+        frame = self.encode_frame(receiver.interface.name, message)
+        if frame is None:
+            return b""
+        kind = self.rng.randrange(8)
+        if kind == 0:
+            return next(iter(_mutations(frame, self.rng, 1)))
+        if kind == 1:
+            return _extra(self.rng)
+        if kind in {2, 3}:
+            return _resized(receiver, frame, self.rng)
+        return frame
 
 
 def boundary_requests(
@@ -510,6 +588,7 @@ class Options:
     values: int = 50
     mutations: int = 8
     frames: int = 20
+    kinds: str = "MFS"
 
 
 def run(
@@ -528,7 +607,9 @@ def run(
         *boundary_requests(project, plugins, profile),
         *generator.message_requests(options.values, options.mutations),
         *generator.frame_requests(options.frames, options.mutations),
+        *generator.stream_requests(options.frames),
     ]
+    requests = [request for request in requests if request.kind in options.kinds]
     oracle = Oracle(codec)
     answers = harness(requests)
     mismatches = []
@@ -552,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--values", type=int, default=50, help="random values per message")
     parser.add_argument("--mutations", type=int, default=8, help="mutations per valid input")
     parser.add_argument("--frames", type=int, default=20, help="random frames per message")
+    parser.add_argument("--kinds", default="MFS", help="request kinds to send, e.g. FS")
     parser.add_argument("--regressions", type=Path, help="directory of stored inputs")
     args = parser.parse_args(argv)
     result = load_project(args.project)
@@ -572,6 +654,7 @@ def main(argv: list[str] | None = None) -> int:
         values=args.values,
         mutations=args.mutations,
         frames=args.frames,
+        kinds=args.kinds,
     )
     count, mismatches = run(result.project, process_harness(args.harness), options, plugins)
     for item in mismatches[:20]:

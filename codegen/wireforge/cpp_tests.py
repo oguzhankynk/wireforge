@@ -2054,6 +2054,23 @@ template <typename Loop> std::string frame_answer(Loop& loop, Span<const std::ui
     const std::string last = loop.recorder.count() > 0U ? hex_or_dash(loop.recorder.last()) : "-";
     return std::to_string(polled.frames) + " " + std::to_string(polled.errors) + " " + last;
 }
+
+/// Sends @p bytes in chunks of 1 to 13 bytes, polls after each and describes what was received.
+template <typename Loop> std::string stream_answer(Loop& loop, Span<const std::uint8_t> bytes) {
+    std::size_t frames = 0U;
+    std::size_t errors = 0U;
+    std::size_t offset = 0U;
+    while (offset < bytes.size()) {
+        const std::size_t chunk = 1U + (bytes[offset] % 13U);
+        static_cast<void>(loop.link.send_frame(bytes.subspan(offset, chunk)));
+        const wireforge::PollResult polled = loop.link.poll();
+        frames += polled.frames;
+        errors += polled.errors;
+        offset += chunk;
+    }
+    const std::string last = loop.recorder.count() > 0U ? hex_or_dash(loop.recorder.last()) : "-";
+    return std::to_string(frames) + " " + std::to_string(errors) + " " + last;
+}
 """
 
 HARNESS_MAIN = """\
@@ -2070,7 +2087,8 @@ int main() {
             continue;
         }
         const Span<const std::uint8_t> data(bytes.data(), bytes.size());
-        std::cout << (kind == "M" ? message(target, data) : frame(target, data)) << '\\n';
+        std::cout << (kind == "M" ? message(target, data) : frame(target, data, kind == "S"))
+                  << '\\n';
     }
     return 0;
 }
@@ -2115,11 +2133,13 @@ def diff_harness_source(project: Project) -> str:
     out.dedent()
     out.line("}")
     out.line()
-    out.line("std::string frame(const std::string& name, Span<const std::uint8_t> bytes) {")
+    out.line("std::string frame(const std::string& name, Span<const std::uint8_t> bytes,")
+    out.line("                  bool streamed) {")
     out.indent()
     if not project.interfaces:
         out.line("static_cast<void>(name);")
         out.line("static_cast<void>(bytes);")
+    out.line("static_cast<void>(streamed); // a project may have no interface")
     for interface in sorted(project.interfaces):
         ns = f"model::{interface}"
         out.line(f'if (name == "{interface}") {{')
@@ -2127,7 +2147,7 @@ def diff_harness_source(project: Project) -> str:
             f"    generated_tests::Loop_{_identifier(interface)}<"
             f"2U * {ns}::kMaxFrameSize + 16U> loop;"
         )
-        out.line("    return frame_answer(loop, bytes);")
+        out.line("    return streamed ? stream_answer(loop, bytes) : frame_answer(loop, bytes);")
         out.line("}")
     out.line('return "unknown";')
     out.dedent()

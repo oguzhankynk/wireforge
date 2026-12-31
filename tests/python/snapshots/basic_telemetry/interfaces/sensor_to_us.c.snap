@@ -129,6 +129,17 @@ static const wf_frame_format demo_telemetry_sensor_to_us_frame_format = {
     true
 };
 
+/** Possible payload sizes of the received messages, sorted by message id. */
+static const wf_payload_limit demo_telemetry_sensor_to_us_payload_limit_entries[1] = {
+    WF_PAYLOAD_LIMIT(257U, demo_telemetry_SensorReading_MIN_WIRE_SIZE, demo_telemetry_SensorReading_MAX_WIRE_SIZE),
+};
+/** Lets the frame decoder refuse a length that its message id cannot have. */
+static const wf_payload_limit_table demo_telemetry_sensor_to_us_payload_limits = {
+    {2U, 2U},
+    demo_telemetry_sensor_to_us_payload_limit_entries,
+    1U
+};
+
 static wf_status demo_telemetry_sensor_to_us_dispatch(const void *context, const uint8_t *frame, size_t size)
 {
     return demo_telemetry_sensor_to_us_dispatch_frame((const demo_telemetry_sensor_to_us_handler *)context, frame, size);
@@ -138,6 +149,7 @@ void demo_telemetry_sensor_to_us_link_init(demo_telemetry_sensor_to_us_link *lin
 {
     wf_frame_decoder decoder;
     wf_frame_decoder_init(&decoder, &demo_telemetry_sensor_to_us_frame_format, demo_telemetry_checksum_frameCrc, 4U);
+    wf_frame_decoder_set_payload_limits(&decoder, &demo_telemetry_sensor_to_us_payload_limits);
     wf_link_init_rx(&link->link, transport, true, &decoder, link->rx_storage,
                     sizeof(link->rx_storage), link->rx_frame, sizeof(link->rx_frame),
                     link->tx_frame,

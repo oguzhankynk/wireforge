@@ -14,6 +14,9 @@ profiles:
   basic: { defines: { EXTENDED: 0, LANES: 2 } }
   extended: { defines: { EXTENDED: 1, LANES: 4 } }
 
+checksums:
+  crc16: { algo: crc, width: 16, poly: 0x1021, init: 0xFFFF, refin: false, refout: false, xorout: 0x0000, check: 0x29B1 }
+
 messages:
   Status:
     id: 1
@@ -39,3 +42,18 @@ interfaces:
     messages:
       - Status
       - { name: Debug, if: EXTENDED > 0 }
+  serial:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u8, const: 0x7E, role: sync }
+        - { name: length, type: u8, role: payload_length }
+        - { name: id, type: u8, role: message_id }
+    trailer:
+      fields:
+        - { name: crc, type: u16, checksum: { use: crc16, covers: { scope: header_and_payload } } }
+    framing: { kind: sync_length, max_frame_size: 64, resync: true }
+    messages:
+      - { name: Debug, if: EXTENDED > 0 }
+      - Status

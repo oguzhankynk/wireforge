@@ -216,6 +216,81 @@ static void test_frame_formats(void) {
     CHECK(wf_frame_decoder_next(&decoder, &ring, out, sizeof(out), &size) == WF_OK && size == 5U);
 }
 
+/* Frame: sync 0xA5, message id, length (payload), payload, checksum of header and payload. */
+static size_t make_message(uint8_t* out, uint8_t id, uint8_t length) {
+    out[0] = 0xA5U;
+    out[1] = id;
+    out[2] = length;
+    for (uint8_t index = 0U; index < length; ++index) {
+        out[3U + index] = index;
+    }
+    out[3U + length] = (uint8_t)sum_checksum(out, 3U + (size_t)length);
+    return 4U + (size_t)length;
+}
+
+static wf_status decode_one(wf_frame_decoder* decoder, const uint8_t* bytes, size_t length) {
+    uint8_t storage[32];
+    uint8_t out[16];
+    size_t size = 0U;
+    wf_ring ring;
+    wf_ring_init(&ring, storage, sizeof(storage));
+    (void)wf_ring_write(&ring, bytes, length);
+    return wf_frame_decoder_next(decoder, &ring, out, sizeof(out), &size);
+}
+
+static void test_payload_limits(void) {
+    static const wf_payload_limit entries[3] = {
+        WF_PAYLOAD_LIMIT(1U, 3U, 3U),
+        WF_PAYLOAD_LIMIT(2U, 2U, WF_NO_PAYLOAD_MAXIMUM),
+        WF_PAYLOAD_LIMIT(5U, 0U, 4U),
+    };
+    static const wf_payload_limit_table limits = {{1U, 1U}, entries, 3U};
+    uint8_t frame[16];
+    wf_frame_format format = sync_format();
+    format.header_size = 3U;
+    format.length.offset = 2U;
+    wf_frame_decoder decoder;
+    wf_frame_decoder_init(&decoder, &format, sum_checksum, 1U);
+
+    /* without a table the message id does not matter */
+    CHECK(decode_one(&decoder, frame, make_message(frame, 1U, 4U)) == WF_OK);
+
+    wf_frame_decoder_set_payload_limits(&decoder, &limits);
+    CHECK(wf_frame_decoder_valid(&decoder));
+    CHECK(decode_one(&decoder, frame, make_message(frame, 1U, 2U)) == WF_INVALID_LENGTH);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 1U, 3U)) == WF_OK);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 1U, 4U)) == WF_INVALID_LENGTH);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 2U, 1U)) == WF_INVALID_LENGTH);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 2U, 12U)) == WF_OK);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 5U, 0U)) == WF_OK);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 5U, 5U)) == WF_INVALID_LENGTH);
+    CHECK(decoder.counters.length_errors == 4U);
+    /* ids that the table does not have: below, between and above the entries */
+    CHECK(decode_one(&decoder, frame, make_message(frame, 0U, 0U)) == WF_OK);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 3U, 12U)) == WF_OK);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 255U, 12U)) == WF_OK);
+    CHECK(wf_payload_size_possible(&limits, 0x100000001ULL, 4U));
+
+    /* the header is enough: the refusal does not wait for the frame */
+    (void)make_message(frame, 1U, 9U);
+    CHECK(decode_one(&decoder, frame, 2U) == WF_TRUNCATED);
+    CHECK(decode_one(&decoder, frame, 3U) == WF_INVALID_LENGTH);
+
+    /* no message id field: nothing is checked; one outside the header is an invalid format */
+    wf_payload_limit_table other = limits;
+    other.message_id.width = 0U;
+    wf_frame_decoder_set_payload_limits(&decoder, &other);
+    CHECK(decode_one(&decoder, frame, make_message(frame, 1U, 4U)) == WF_OK);
+    other.message_id.width = 3U;
+    CHECK(!wf_frame_decoder_valid(&decoder));
+    wf_frame_decoder_set_payload_limits(&decoder, NULL);
+    CHECK(wf_frame_decoder_valid(&decoder));
+
+    /* sizes that do not fit 16 bits make a limit weaker */
+    const wf_payload_limit large = WF_PAYLOAD_LIMIT(7U, 70000U, 80000U);
+    CHECK(large.min_size == 65535U && large.max_size == WF_NO_PAYLOAD_MAXIMUM);
+}
+
 static void test_invalid_formats(void) {
     uint8_t storage[8];
     uint8_t out[8];
@@ -503,6 +578,7 @@ int main(void) {
     test_ring();
     test_frame_decoder();
     test_frame_formats();
+    test_payload_limits();
     test_invalid_formats();
     test_framed_link();
     test_unframed_link();

@@ -142,6 +142,17 @@ static const wf_frame_format demo_avionics_our_to_nodeA_frame_format = {
     true
 };
 
+/** Possible payload sizes of the received messages, sorted by message id. */
+static const wf_payload_limit demo_avionics_our_to_nodeA_payload_limit_entries[1] = {
+    WF_PAYLOAD_LIMIT(513U, demo_avionics_NavSolution_MIN_WIRE_SIZE, demo_avionics_NavSolution_MAX_WIRE_SIZE),
+};
+/** Lets the frame decoder refuse a length that its message id cannot have. */
+static const wf_payload_limit_table demo_avionics_our_to_nodeA_payload_limits = {
+    {3U, 2U},
+    demo_avionics_our_to_nodeA_payload_limit_entries,
+    1U
+};
+
 static wf_status demo_avionics_our_to_nodeA_dispatch(const void *context, const uint8_t *frame, size_t size)
 {
     return demo_avionics_our_to_nodeA_dispatch_frame((const demo_avionics_our_to_nodeA_handler *)context, frame, size);
@@ -151,6 +162,7 @@ void demo_avionics_our_to_nodeA_link_init(demo_avionics_our_to_nodeA_link *link,
 {
     wf_frame_decoder decoder;
     wf_frame_decoder_init(&decoder, &demo_avionics_our_to_nodeA_frame_format, demo_avionics_checksum_crc16ccitt, 2U);
+    wf_frame_decoder_set_payload_limits(&decoder, &demo_avionics_our_to_nodeA_payload_limits);
     wf_link_init_rx(&link->link, transport, true, &decoder, link->rx_storage,
                     sizeof(link->rx_storage), link->rx_frame, sizeof(link->rx_frame),
                     link->tx_frame,

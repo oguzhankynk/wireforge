@@ -62,6 +62,67 @@ struct FrameFormat {
     bool resync; ///< On errors skip one byte and rescan; otherwise drop all buffered bytes.
 };
 
+/// @brief Value of PayloadLimit::max_size for "no upper limit".
+inline constexpr std::uint16_t kNoPayloadMaximum = 0xFFFFU;
+
+/// @brief The payload sizes that are possible for one message id (8 bytes of ROM per message).
+struct PayloadLimit {
+    std::uint32_t message_id; ///< Message id as read from the header.
+    std::uint16_t min_size;   ///< Smallest payload in bytes.
+    std::uint16_t max_size;   ///< Largest payload in bytes; kNoPayloadMaximum: no upper limit.
+};
+
+/**
+ * @brief Makes a PayloadLimit from sizes of any width.
+ *
+ * A size that does not fit 16 bits makes the limit weaker, never stricter: a maximum becomes "no
+ * upper limit" and a minimum becomes 65535.
+ */
+[[nodiscard]] constexpr PayloadLimit payload_limit(std::uint32_t message_id, std::size_t min_size,
+                                                   std::size_t max_size) noexcept {
+    constexpr std::size_t kLargest = kNoPayloadMaximum;
+    return PayloadLimit{message_id,
+                        static_cast<std::uint16_t>(min_size < kLargest ? min_size : kLargest),
+                        static_cast<std::uint16_t>(max_size < kLargest ? max_size : kLargest)};
+}
+
+/**
+ * @brief Where the message id is in the header and which payload sizes each id can have.
+ *
+ * The entries are sorted by message id and each id occurs once. An id that is not found has no
+ * limits, so messages the receiver does not know pass the decoder as without a table.
+ */
+struct PayloadLimitTable {
+    FieldLocation message_id{};       ///< Message id field, in the frame byte order.
+    Span<const PayloadLimit> entries; ///< The limits, sorted by message id.
+};
+
+/**
+ * @brief true when a payload of @p size bytes is possible for message @p message_id.
+ *
+ * Binary search: at most one step per doubling of the number of entries.
+ */
+[[nodiscard]] constexpr bool payload_size_possible(Span<const PayloadLimit> entries,
+                                                   std::uint64_t message_id,
+                                                   std::size_t size) noexcept {
+    std::size_t low = 0U;
+    std::size_t high = entries.size();
+    while (low < high) {
+        const std::size_t middle = low + ((high - low) / 2U);
+        if (entries[middle].message_id < message_id) {
+            low = middle + 1U;
+        } else {
+            high = middle;
+        }
+    }
+    if (low == entries.size() || entries[low].message_id != message_id) {
+        return true;
+    }
+    const PayloadLimit& limit = entries[low];
+    return size >= limit.min_size &&
+           (limit.max_size == kNoPayloadMaximum || size <= limit.max_size);
+}
+
 /// @brief Checksum type meaning "frames carry no checksum".
 struct NoChecksum {};
 
@@ -92,6 +153,22 @@ public:
     /// @brief Creates a decoder for @p format; check valid() before use.
     explicit constexpr FrameDecoder(const FrameFormat& format) noexcept : format_(format) {}
 
+    /**
+     * @brief Creates a decoder that also checks the length against the message id.
+     *
+     * A frame whose length gives a payload size outside the limits of its message id is rejected
+     * with Status::InvalidLength as soon as its header is complete, before the rest of the frame
+     * arrives. Meant for formats with a sync field and `resync`: without them the rejection of a
+     * whole but wrong frame costs the frames after it.
+     * @param format Layout of the frames; check valid() before use.
+     * @param limits Payload sizes per message id; the table and its entries must outlive the
+     *               decoder.
+     */
+    constexpr FrameDecoder(const FrameFormat& format, const PayloadLimitTable& limits) noexcept
+        : format_(format), limits_(&limits) {}
+    /// @brief A temporary table would not outlive the decoder.
+    FrameDecoder(const FrameFormat& format, const PayloadLimitTable&& limits) = delete;
+
     /// @brief true when the format is consistent (field positions, sizes, checksum placement).
     [[nodiscard]] constexpr bool valid() const noexcept {
         const FrameFormat& fmt = format_;
@@ -101,7 +178,8 @@ public:
             field_ok(fmt.sync) && (fmt.kind != FramingKind::SyncLength || fmt.sync.width != 0U);
         const bool length_ok =
             field_ok(fmt.length) && (fmt.kind == FramingKind::Fixed || fmt.length.width != 0U);
-        return sized && sync_ok && length_ok && checksum_ok();
+        const bool limits_ok = limits_ == nullptr || field_ok(limits_->message_id);
+        return sized && sync_ok && length_ok && limits_ok && checksum_ok();
     }
 
     /**
@@ -131,7 +209,7 @@ public:
             }
             std::size_t total = 0U;
             Status status = frame_length(ring, total);
-            if (status == Status::Ok && ring.capacity() < total) {
+            if (status == Status::Ok && (ring.capacity() < total || !size_possible(ring, total))) {
                 status = Status::InvalidLength;
             }
             if (status != Status::Ok) {
@@ -230,6 +308,18 @@ private:
                                                                     : Status::InvalidLength;
     }
 
+    // Whether the message id of the header can have the payload of a frame of @p total bytes, which
+    // is at least header and trailer long. Always true without limits.
+    template <typename Ring>
+    [[nodiscard]] bool size_possible(const Ring& ring, std::size_t total) const noexcept {
+        if (limits_ == nullptr || limits_->message_id.width == 0U) {
+            return true;
+        }
+        const std::size_t payload = total - format_.header_size - format_.trailer_size;
+        return payload_size_possible(limits_->entries, peek_field(ring, limits_->message_id),
+                                     payload);
+    }
+
     [[nodiscard]] bool checksum_matches(Span<const std::uint8_t> frame) const noexcept {
         if constexpr (kHasChecksum) {
             const std::size_t payload_end = frame.size() - format_.trailer_size;
@@ -254,6 +344,7 @@ private:
     }
 
     FrameFormat format_;
+    const PayloadLimitTable* limits_ = nullptr;
     FrameCounters counters_;
 };
 
