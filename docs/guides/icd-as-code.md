@@ -163,8 +163,7 @@ of 3795847270 ms and a temperature of 0.01 degC, with a correct CRC.
 !!! warning "What a tool cannot see"
     A tool compares layouts, limits and names. It does not know what a value means. When we changed the description of
     `time_ms` from time since power-on to time since the last clock sync, `compat` called it documentation. It did the
-    same for a unit text that went from `cdegC` to `cdegF`. Two neighbouring fields of the same type that swap places
-    are reported as two renames, a minor change.
+    same for a unit text that went from `cdegC` to `cdegF`.
 
 In the second row, "minor" speaks for the old receivers only. A new receiver still rejects the short message of an old
 sender, so update the senders first. If units both send and receive the message, no order works: define a new message.
