@@ -1152,6 +1152,7 @@ def import_icd(
         message = f"{destination} is not empty"
         raise ServiceError(message)
     suffix = source.suffix.lower()
+    notes: list[str] = []
     try:
         if suffix == ".csv":
             document = importers.from_csv(source.read_text(encoding="utf-8"), options, str(source))
@@ -1160,6 +1161,8 @@ def import_icd(
         elif suffix in {".h", ".hpp", ".hh"}:
             text = source.read_text(encoding="utf-8")
             document = importers.from_c_header(text, options, messages, str(source))
+            if not document.keys() & {"types", "messages"}:
+                notes.append(f"no struct found in {source.name}, the project has no messages")
         else:
             message = f"{source.name}: import reads .csv, .xlsx or .h files"
             raise ServiceError(message)
@@ -1170,7 +1173,9 @@ def import_icd(
     root.write_text(_document_text(document), encoding="utf-8")
     checked = validate(destination)
     checked.data["project"] = str(root)
-    checked.text = _issues_text(checked.issues) or f"imported {source.name} into {root}\n"
+    checked.data["notes"] = notes
+    summary = _issues_text(checked.issues) or f"imported {source.name} into {root}\n"
+    checked.text = summary + "".join(f"note: {note}\n" for note in notes)
     return checked
 
 

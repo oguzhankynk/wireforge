@@ -15,8 +15,9 @@ C headers: `#define NAME <integer>` becomes a define, `enum` a WireForge enum (u
 values need it), and every `struct` whose members are fixed-width integers (`uint8_t` ...
 `int64_t`), `bool`, `char`, `float`, `double`, earlier structs or enums becomes a type: arrays
 `T name[N]` are fixed arrays, bit-fields `T name : n` keep their width. Structs listed as messages
-become messages instead, numbered from 1 in the order of the header. Pointers and unions are
-reported with their line.
+become messages instead, numbered from 1 in the order of the header. Fields follow each other
+without padding, so a packed struct is read like any other. Pointers, unions, attributes that change
+the layout and other forms of a struct or enum that cannot be read are reported with their line.
 """
 
 from __future__ import annotations
@@ -256,14 +257,50 @@ def from_xlsx(path: Path, options: Project) -> dict[str, Any]:
 
 # --- C headers ----------------------------------------------------------------------------------
 
-COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+# Numbers are listed because of the digit separator of C++: 1'000.
+# No literal starts at an escaped quote; trying them makes an unterminated string slow.
+LITERAL = r"""\b\d[\w.]*(?:'\w+)*|(?<!\\)(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+')"""
+COMMENT = re.compile(rf"(?P<comment>/\*.*?\*/|//[^\n]*)|{LITERAL}", re.DOTALL)
 DEFINE = re.compile(
     r"^\s*#\s*define\s+([A-Za-z_]\w*)\s+\(?\s*(-?(?:0x[0-9A-Fa-f]+|\d+))[uUlL]*\s*\)?\s*$"
 )
-BLOCK = re.compile(
-    r"typedef\s+(?P<kind>struct|enum)\s*\w*\s*\{(?P<body>[^{}]*)\}\s*(?P<alias>\w+)\s*;"
-    r"|\b(?P<kind2>struct|enum)\s+(?P<name>\w+)\s*\{(?P<body2>[^{}]*)\}\s*;",
+# A preprocessor line with its continuation lines.
+DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(?P<word>\w*)(?:.*\\\r?\n)*.*", re.MULTILINE)
+BRACE = re.compile(rf"{DIRECTIVE.pattern}|[{{}}]", re.MULTILINE)
+KEYWORD = re.compile(r"\b(?:struct|union|enum)\b")
+# The start of a function: a type, a name and `(void)`, `()` or a parameter with type and name. The
+# arguments of a macro such as `ALIGNED(4)` do not look like this.
+FUNCTION = re.compile(
+    r"[\w)>][\s*&]+(?:operator\W+|[\w:~]+)\s*"
+    r"\((?:\s*(?:void\s*)?\)|[^()]*?[A-Za-z_]\w*>?\s*(?:[*&]|\s\(?\*?\w))"
 )
+# After the last parenthesis: a block that is entered, the function before it was a macro call.
+SCOPE = re.compile(r"\b(?:namespace\b|class\b|extern\s*\")")
+# The first member of a struct, and what follows its closing brace.
+FIRST_MEMBER = re.compile(r"\s*(?:std::)?\w+[\s*](?:[\w\s,*:]|\[[^\]]*\])*;")
+STRUCT_END = re.compile(r"\s*\w*\s*;|[ \t]*[\w*]")
+PARENS = r"\([^()]*\)"
+for _ in range(3):  # nested parentheses, as in `__attribute__((aligned(sizeof(int))))`
+    PARENS = rf"\((?:[^()]|{PARENS})*\)"
+ATTRIBUTE = re.compile(
+    rf"\b__attribute(?:__)?\s*{PARENS}|\b(?:__declspec|alignas|_Alignas)\s*{PARENS}"
+    r"|\[\[[^\[\]]*\]\]|\b__packed\b"
+)
+ATTRIBUTE_ITEM = re.compile(rf"[\w:]+(?:\s*{PARENS})?")
+# Attributes that leave the fields where the importer puts them: one after the other.
+HARMLESS_ATTRIBUTES = {
+    "packed",
+    "aligned(1)",
+    "unused",
+    "maybe_unused",
+    "nodiscard",
+    "deprecated",
+    "may_alias",
+    "visibility",
+    "dllexport",
+    "dllimport",
+}
+LAYOUT_ATTRIBUTES = {"aligned", "align", "alignas", "_Alignas", "scalar_storage_order"}
 MEMBER = re.compile(
     r"^(?:const\s+)?(?:struct\s+|enum\s+)?(?P<type>\w+)\s+(?P<name>\w+)"
     r"\s*(?:\[(?P<count>[^\]]+)\])?\s*(?::\s*(?P<bits>\d+))?$"
@@ -274,9 +311,19 @@ def _line_of(text: str, position: int) -> int:
     return text.count("\n", 0, position) + 1
 
 
+def _blank(match: re.Match[str]) -> str:
+    """Return spaces in place of a match (positions and line numbers stay)."""
+    return re.sub(r"[^\n]", " ", match.group(0))
+
+
 def _blank_comments(text: str) -> str:
-    """Return the text without comments (line numbers stay)."""
-    return COMMENT.sub(lambda match: re.sub(r"[^\n]", " ", match.group(0)), text)
+    """Return the text without comments."""
+    return COMMENT.sub(lambda match: _blank(match) if match["comment"] else match.group(0), text)
+
+
+def _neutral_literals(clean: str) -> str:
+    """Return the text without punctuation in its string and character literals."""
+    return re.sub(LITERAL, lambda match: re.sub(r"[{}()\[\];=,#]", "_", match.group(0)), clean)
 
 
 def _enum(body: str, line: int, builder: _Builder) -> dict[str, Any] | None:
@@ -347,22 +394,216 @@ def _defines(clean: str, builder: _Builder) -> None:
             builder.problem(number, f"only integer defines are imported: {text.strip()!r}")
 
 
+def _attribute_problem(attribute: str) -> str:
+    """Return what is wrong with an attribute (list); empty when it leaves the layout as it is."""
+    text = "".join(attribute.split())
+    if text.startswith("[["):
+        text = text[2:-2].removeprefix("usinggnu:")  # [[using gnu: packed]]
+    elif text.startswith("__attribute"):
+        text = text[text.index("(") + 2 : -2]
+    elif text.startswith("__declspec"):
+        text = text[text.index("(") + 1 : -1]
+    problem = ""
+    for item in ATTRIBUTE_ITEM.findall(text):
+        name, parenthesis, arguments = item.partition("(")
+        name = name.removeprefix("gnu::")
+        if name.startswith("__"):  # __packed__, __packed
+            name = name[2:].removesuffix("__")
+        if name in LAYOUT_ATTRIBUTES and name + parenthesis + arguments not in HARMLESS_ATTRIBUTES:
+            return "attribute can change the layout, not imported"
+        if name not in HARMLESS_ATTRIBUTES | LAYOUT_ATTRIBUTES:
+            problem = "unknown attribute, may change the layout"
+    return problem
+
+
+def _brace_pairs(text: str) -> dict[int, int]:
+    """Return the closing brace of every opening one.
+
+    Each branch of an `#if` starts with the braces that were open before it, so branches that open
+    the same block twice do not hide the rest of the header.
+    """
+    pairs: dict[int, int] = {}
+    opened: list[int] = []
+    branches: list[list[int]] = []
+    for match in BRACE.finditer(text):
+        word = match["word"]
+        if word is None:
+            if match.group(0) == "{":
+                opened.append(match.start())
+            elif opened:
+                pairs[opened.pop()] = match.start()
+        elif word.startswith("if"):
+            branches.append(opened.copy())
+        elif word.startswith("el") and branches:
+            opened = branches[-1].copy()
+        elif word == "endif" and branches:
+            branches.pop()
+    return pairs
+
+
+@dataclass
+class _Definition:
+    """A struct, union or enum with a body: `[typedef] kind head { body } tail;`."""
+
+    kind: str
+    typedef: bool
+    head: str
+    body: str
+    tail: str
+    first: int  # position after the statement before it
+    start: int  # position of the keyword
+    opening: int  # position of the opening brace
+    end: int
+
+    @property
+    def name(self) -> str | None:
+        """The name the importer uses; None when the definition has a form it does not read."""
+        tag, alias = self.head.strip(), self.tail.strip()
+        if self.typedef:
+            return alias if re.fullmatch(r"\w*", tag) and re.fullmatch(r"\w+", alias) else None
+        return tag if re.fullmatch(r"\w+", tag) and not alias else None
+
+
+def _is_struct_macro(head: str, body: str, text: str, closing: int) -> bool:
+    """Return whether a block is a struct whose keyword is in a macro: `PACKED_STRUCT(name) {`."""
+    return (
+        re.search(r"struct|union", head, re.IGNORECASE) is not None
+        and re.search(r"\b(?:namespace|class)\b", head) is None
+        and FIRST_MEMBER.match(body) is not None
+        and re.search(r"\breturn\b", body) is None
+        and STRUCT_END.match(text, closing + 1) is not None
+    )
+
+
+def _definitions(text: str, pairs: dict[int, int], builder: _Builder) -> list[_Definition]:
+    """Return the definitions of the header.
+
+    The text is read statement by statement. Function bodies and initial values are passed over;
+    any other block (`extern "C" {`, `namespace x {`) is entered.
+    """
+    found: list[_Definition] = []
+    first = 0
+    boundary = re.compile(r"[{};]")
+    while match := boundary.search(text, first):
+        opening, before = match.start(), first
+        first = match.end()
+        if match.group(0) != "{":
+            continue
+        statement = text[before:opening]
+        closing = pairs.get(opening, -1)
+        body = text[opening + 1 : closing] if closing >= 0 else ""
+        typedef = re.search(r"\btypedef\b", statement) is not None
+        function = (
+            not typedef
+            and FUNCTION.search(statement) is not None
+            and SCOPE.search(statement, statement.rfind(")") + 1) is None
+        )
+        outside = re.sub(PARENS, _blank, statement)
+        keyword = KEYWORD.search(outside)
+        if keyword is None:
+            if closing >= 0 and function:
+                first = closing + 1
+            elif closing >= 0 and _is_struct_macro(statement, body, text, closing):
+                line = _line_of(text, opening - len(statement.lstrip()))
+                builder.problem(line, f"cannot read the macro {' '.join(statement.split())!r}")
+                first = closing + 1
+            continue
+        start = before + keyword.start()
+        if closing < 0:
+            builder.problem(_line_of(text, start), f"{keyword.group(0)} without closing brace")
+            continue
+        if "=" in outside[keyword.end() :] or (function and re.search(r"\breturn\b", body)):
+            first = closing + 1
+            continue
+        end = text.find(";", closing)
+        first = end if end >= 0 else len(text)
+        found.append(
+            _Definition(
+                keyword.group(0),
+                typedef,
+                statement[keyword.end() :],
+                body,
+                text[closing + 1 : first],
+                before,
+                start,
+                opening,
+                first,
+            )
+        )
+    return found
+
+
+def _is_readable(
+    item: _Definition,
+    line: int,
+    clean: str,
+    attributes: list[tuple[int, str]],
+    builder: _Builder,
+) -> bool:
+    """Report what keeps a definition from being imported."""
+    layout = [entry for entry in attributes if item.first <= entry[0] < item.end]
+    for place, problem in layout:
+        builder.problem(_line_of(clean, place), problem)
+    if layout:
+        return False
+    if item.kind == "union":
+        builder.problem(line, "pointers and unions are not wire data: union")
+        return False
+    if item.name is None:
+        shown = " ".join(f"{item.kind} {item.head} {{...}} {item.tail.partition('{')[0]}".split())
+        builder.problem(line, f"cannot read {shown!r} (use one name and no macros)")
+        return False
+    directive = DIRECTIVE.search(clean, item.start, item.end)
+    if directive:
+        shown = " ".join(directive.group(0).split())
+        text = f"preprocessor lines inside {item.kind} {item.name!r} are not imported: {shown!r}"
+        builder.problem(_line_of(clean, directive.start()), text)
+        return False
+    if "{" in item.body:
+        nested = item.opening + 1 + item.body.index("{")
+        builder.problem(
+            _line_of(clean, nested),
+            f"definitions inside {item.kind} {item.name!r} are not imported (move them before it)",
+        )
+        return False
+    return True
+
+
 def _blocks(clean: str, builder: _Builder) -> dict[str, dict[str, Any]]:
     """Read enums into `builder` and return the structs in header order."""
     structs: dict[str, dict[str, Any]] = {}
-    for match in BLOCK.finditer(clean):
-        kind = match["kind"] or match["kind2"]
-        name = match["alias"] or match["name"]
-        body = match["body"] if match["body"] is not None else match["body2"]
-        line = _line_of(clean, match.start())
-        if kind == "enum":
-            enum = _enum(body, line, builder)
-            if enum is not None:
-                builder.enums[name] = enum
+    known: set[str] = set()
+    text = _neutral_literals(clean)
+    pairs = _brace_pairs(text)
+    text = DIRECTIVE.sub(_blank, text)
+    attributes = [
+        (match.start(), f"{problem}: {' '.join(match.group(0).split())!r}")
+        for match in ATTRIBUTE.finditer(text)
+        if (problem := _attribute_problem(match.group(0)))
+    ]
+    line, counted = 1, 0
+    for item in _definitions(ATTRIBUTE.sub(_blank, text), pairs, builder):
+        line += clean.count("\n", counted, item.start)  # from the last one, headers can be long
+        counted = item.start
+        tag = item.head.partition(":")[0].strip()  # without the type of `enum : uint8_t`
+        if item.kind == "enum" and not (item.typedef or tag or item.tail.strip()):
+            continue  # constants without a type name
+        if not _is_readable(item, line, clean, attributes, builder):
             continue
-        struct = _struct(body, line, builder, set(builder.enums) | set(structs))
-        if struct is not None:
-            structs[name] = struct
+        name = str(item.name)
+        if item.kind == "enum":
+            entries, content = builder.enums, "values"
+            entry = _enum(item.body, line, builder)
+        else:
+            entries, content = structs, "members"
+            body_line = line + clean.count("\n", item.start, item.opening)
+            entry = _struct(item.body, body_line, builder, known)
+        if entry is None:
+            continue
+        if entries.get(name, entry) != entry:
+            builder.problem(line, f"{item.kind} {name!r} is defined twice with different {content}")
+        entries[name] = entry
+        known.add(name)
     return structs
 
 
@@ -391,12 +632,16 @@ def from_c_header(
     """Return the project document of the defines, enums and structs of a C header.
 
     Structs named in `messages` become messages (ids 1, 2, ... in header order); without
-    `messages` every struct that no other struct uses becomes a message.
+    `messages` every struct that no other struct uses becomes a message. A header from which
+    nothing is imported is an error.
     """
     clean = _blank_comments(text)
     builder = _Builder(source)
     _defines(clean, builder)
-    _assign(_blocks(clean, builder), messages, builder)
+    structs = _blocks(clean, builder)
+    _assign(structs, messages, builder)
+    if not (structs or builder.enums or builder.defines or builder.issues):
+        builder.problem(None, "no struct, named enum or integer define found in the header")
     if builder.issues:
         raise IcdImportError(builder.issues)
     return builder.document(options)
