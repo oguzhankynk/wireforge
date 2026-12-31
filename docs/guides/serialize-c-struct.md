@@ -561,8 +561,8 @@ the generated decoder may leave the message partly filled, so check the status b
 What it does not do: it generates no languages other than C99 and C++17, and it does not add tags or versioning to your
 format. [How WireForge compares](../COMPARISON.md) lists the alternatives. If you already have the struct in a header,
 the [C header importer](../IMPORT.md#c-headers) turns it into a first version of the YAML file: names, fixed-width types,
-arrays, enums and bit-field widths, plus the byte order you pass with `--endian`. Version 0.5.1 skips a struct with
-`__attribute__((packed))` without a message; later versions import it. Comments are not read and message ids are
+arrays, enums and bit-field widths, plus the byte order you pass with `--endian`. Versions up to 0.5.1 skip a struct
+with `__attribute__((packed))` without a message; 0.6.0 imports it. Comments are not read and message ids are
 numbered from 1, so add the ranges and units and check the ids.
 
 WireForge is free for development, evaluation and CI; production use needs a commercial license. The generated code and
