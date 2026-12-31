@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from wireforge import service, test_project
+from wireforge.compat import project_step
 from wireforge.loader import load_project
 from wireforge.service import BuildOptions, Result, ServiceError
 
@@ -55,12 +56,18 @@ def _compat_section(compat: Result, base: str) -> list[str]:
         "| Interface | Version | Needed bump | Actual bump | Result |",
         "|-----------|---------|-------------|-------------|--------|",
     ]
+    project = compat.data["project"]
     for item in interfaces:
         versions = f"{item['old_version']} → {item['new_version']}"
+        name = str(item["interface"])
+        if item["new_version"] is None:
+            step = project_step((project["old_version"], project["new_version"]), "→")
+            versions = f"removed (project {step})"
+        if item["renamed_from"] is not None:
+            name += f" (was {item['renamed_from']})"
         result = PASSED if item["version_ok"] else FAILED
         lines.append(
-            f"| {item['interface']} | {versions} | {item['required_bump']} | "
-            f"{item['actual_bump']} | {result} |"
+            f"| {name} | {versions} | {item['required_bump']} | {item['actual_bump']} | {result} |"
         )
     lines.append("")
     for item in interfaces:
@@ -72,6 +79,8 @@ def _compat_section(compat: Result, base: str) -> list[str]:
         if len(changes) > MAX_CHANGES:
             lines.append(f"- … and {len(changes) - MAX_CHANGES} more")
         lines.append("")
+        if item["advice"] is not None:
+            lines += [f"To pass: {item['advice']}.", ""]
     return lines
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -57,6 +58,45 @@ def test_a_range_change_needs_a_major_bump(repository: Path) -> None:
     summary = str(result.data["summary"])
     assert "| Wire compatibility | failed |" in summary
     assert "| our_to_nodeC | 1.0.0 → 1.0.0 | major | none | failed |" in summary
+
+
+def _rename_interface(project: Path, old: str, new: str) -> None:
+    for path in project.rglob("*.yaml"):
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(rf"\b{old}\b", new, text), encoding="utf-8")
+
+
+def test_a_renamed_interface_does_not_hide_a_change(repository: Path) -> None:
+    _rename_interface(repository, "our_to_nodeC", "to_c")
+    _widen_a_range(repository)
+    result = ci_check.run(repository, ci_check.CiOptions(base="HEAD"))
+    assert not result.ok
+    summary = str(result.data["summary"])
+    assert "| to_c (was our_to_nodeC) | 1.0.0 → 1.0.0 | major | none | failed |" in summary
+    assert "accepted values changed" in summary
+    assert "To pass: if this is intended, raise the `version` of interface to_c in " in summary
+    assert "to 2.0.0 or higher." in summary
+
+
+def test_a_removed_interface_needs_a_major_project_version(repository: Path) -> None:
+    _rename_interface(repository, "our_to_nodeC", "to_c")
+    path = repository / "interfaces" / "our_to_nodeC.yaml"
+    text = path.read_text(encoding="utf-8")
+    changed = re.sub(r"max_frame_size: \w+", "max_frame_size: 200", text)
+    assert changed != text
+    path.write_text(changed, encoding="utf-8")
+    options = ci_check.CiOptions(base="HEAD")
+    result = ci_check.run(repository, options)
+    assert not result.ok
+    row = "| our_to_nodeC | removed (project 2.1.0 → {}) | major | {} | {} |"
+    assert row.format("2.1.0", "none", "failed") in str(result.data["summary"])
+    root = repository / "project.yaml"
+    text = root.read_text(encoding="utf-8")
+    assert "2.1.0" in text
+    root.write_text(text.replace("2.1.0", "3.0.0", 1), encoding="utf-8")
+    result = ci_check.run(repository, options)
+    assert row.format("3.0.0", "major", "passed") in str(result.data["summary"])
+    assert result.ok, result.text
 
 
 def test_an_invalid_project_stops_the_check(repository: Path) -> None:

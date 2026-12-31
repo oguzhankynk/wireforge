@@ -392,23 +392,27 @@ def compatibility(
             lines.insert(2, f"  messages: {', '.join(names) or '-'}\n")
     data = []
     for report in reports:
-        lines.append(f"{report.summary()}\n")
-        lines += [f"  {change}\n" for change in report.changes]
+        lines.append(report.text())
         data.append(
             {
                 "interface": report.name,
+                "renamed_from": report.renamed_from,
                 "old_version": report.old_version,
                 "new_version": report.new_version,
                 "required_bump": report.required_bump,
                 "actual_bump": report.actual_bump,
                 "version_ok": report.version_ok,
                 "changes": [str(change) for change in report.changes],
+                "advice": report.advice,
             }
         )
     if node is None and known:
         lines.append(f"affected nodes: {', '.join(affected) or 'none'}\n")
     ok = not errors_only(issues) and all(report.version_ok for report in reports)
     extra: dict[str, object] = {"interfaces": data, "affected_nodes": affected}
+    if reports:
+        before, after = reports[0].project_versions
+        extra["project"] = {"old_version": before, "new_version": after}
     if node is not None:
         extra |= {"node": node, "affects": any(report.changes for report in reports)}
     return Result(ok, issues, extra, "".join(lines))

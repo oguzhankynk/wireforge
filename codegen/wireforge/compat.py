@@ -8,6 +8,10 @@
 
 The required version bump is major / minor / patch for the most severe class found, and the
 report checks it against the interface versions of both projects.
+
+Interfaces are matched by name. A removed and an added interface with the same header, framing and
+message ids are one renamed interface, unless several fit. An interface that is gone has no new
+version, so its removal is checked against the version of the project.
 """
 
 from __future__ import annotations
@@ -72,6 +76,40 @@ def version_bump(old: str | None, new: str | None) -> str:
     return "none"
 
 
+def next_version(old: str | None, required: str) -> str:
+    """Return the smallest version that is the required step above the old one."""
+    before = _version(old)
+    if before is None:
+        return "1.0.0"
+    major, minor, patch = before
+    steps = {
+        "major": (major + 1, 0, 0),
+        "minor": (major, minor + 1, 0),
+        "patch": (major, minor, patch + 1),
+    }
+    return ".".join(str(part) for part in steps.get(required, before))
+
+
+def project_step(versions: tuple[str | None, str | None], arrow: str = "->") -> str:
+    """Return the step of the optional project version as text."""
+    old, new = versions
+    if old is None and new is None:
+        return "version not set"
+    return f"{old or 'none'} {arrow} {new or 'none'}"
+
+
+def project_version_ok(versions: tuple[str | None, str | None], required: str) -> bool:
+    """Whether the step of the project version covers changes that no interface version covers.
+
+    The project version is optional. Without one only a breaking change fails, and the first
+    version a project gets is accepted as the start of its versioning.
+    """
+    old, new = versions
+    if old is None:
+        return new is not None or required != BUMP_FOR[BREAKING]
+    return BUMP_RANK[version_bump(old, new)] >= BUMP_RANK[required]
+
+
 @dataclass
 class InterfaceReport:
     """Differences of one interface between the old and the new project."""
@@ -81,6 +119,15 @@ class InterfaceReport:
     new_version: str | None
     changes: list[Change] = field(default_factory=list)
     nodes: tuple[str, ...] = ()
+    renamed_from: str | None = None
+    project_versions: tuple[str | None, str | None] = (None, None)
+    file: str = ""
+    project_file: str = ""
+
+    @property
+    def removed(self) -> bool:
+        """Whether the new project no longer has the interface."""
+        return self.new_version is None
 
     @property
     def messages(self) -> list[str]:
@@ -98,23 +145,61 @@ class InterfaceReport:
 
     @property
     def actual_bump(self) -> str:
-        """Version step between the old and the new interface version."""
+        """Step of the version that must cover the changes (of the project after a removal)."""
+        if self.removed:
+            return version_bump(*self.project_versions)
         return version_bump(self.old_version, self.new_version)
 
     @property
     def version_ok(self) -> bool:
         """Whether the new version is at least the required step above the old one."""
-        if self.old_version is None or self.new_version is None:
+        if self.removed:
+            return project_version_ok(self.project_versions, self.required_bump)
+        if self.old_version is None:
             return True
         return BUMP_RANK[self.actual_bump] >= BUMP_RANK[self.required_bump]
 
     def summary(self) -> str:
         """One line: versions, required step and verdict."""
         verdict = "OK" if self.version_ok else "VERSION BUMP TOO SMALL"
+        origin = "" if self.renamed_from is None else f" (renamed from {self.renamed_from})"
+        step = project_step(self.project_versions)
+        scope = f" of the project version ({step})" if self.removed else ""
         return (
-            f"interface {self.name}: {self.old_version} -> {self.new_version}, "
-            f"{len(self.changes)} change(s), requires {self.required_bump} bump: {verdict}"
+            f"interface {self.name}{origin}: {self.old_version} -> {self.new_version}, "
+            f"{len(self.changes)} change(s), requires {self.required_bump} bump{scope}: {verdict}"
         )
+
+    def _project_advice(self) -> str:
+        old, new = self.project_versions
+        version = next_version(old, self.required_bump)
+        if new is not None:
+            return f"raise the top-level `version` in {self.project_file} to {version} or higher"
+        if old is not None:
+            return f"add a top-level `version` of {version} or higher to {self.project_file}"
+        return f"add a top-level `version` to {self.project_file}, for example {version}"
+
+    @property
+    def advice(self) -> str | None:
+        """What to change so that the check passes, or None when it does."""
+        if self.version_ok:
+            return None
+        if self.removed:
+            step = self._project_advice()
+        else:
+            version = next_version(self.old_version, self.required_bump)
+            step = (
+                f"raise the `version` of interface {self.name} in {self.file} to {version} "
+                "or higher"
+            )
+        return f"if this is intended, {step}"
+
+    def text(self) -> str:
+        """Return the summary, the changes and what to do about a failure, as lines."""
+        lines = [self.summary(), *(f"  {change}" for change in self.changes)]
+        if self.advice is not None:
+            lines.append(f"  {self.advice}")
+        return "\n".join(lines) + "\n"
 
 
 @dataclass(frozen=True)
@@ -588,11 +673,58 @@ def _compare_definition(
     _compare_elements(matching, scope, report)
 
 
-def compare_interface(old: Project, new: Project, name: str) -> InterfaceReport:
-    """Compare interface `name` of two loaded, valid projects."""
-    before, after = old.interfaces.get(name), new.interfaces.get(name)
+def _signature(side: _Side, interface: Interface) -> tuple[object, ...]:
+    """Return what identifies an interface apart from its name: header, framing and message ids."""
+    framing = interface.framing
+    header = interface.header
+    ids = _message_ids(side.project, interface)
+    return (
+        None if header is None else tuple(item.layout for item in side.flattener.fields(header)),
+        framing.kind,
+        side.flattener.value(framing.frame_size),
+        side.flattener.value(framing.max_frame_size),
+        framing.length_counts,
+        frozenset(name if identifier is None else identifier for name, identifier in ids.items()),
+    )
+
+
+def _rename_candidates(old: Project, new: Project) -> dict[str, list[str]]:
+    """Map every removed interface to the added ones with the same signature in every variant."""
+    removed = sorted(set(old.interfaces) - set(new.interfaces))
+    added = sorted(set(new.interfaces) - set(old.interfaces))
+    if not removed or not added:
+        return {name: [] for name in removed}
+    pairs = _Comparison(old, new).pairs()
+    before = {
+        name: [_signature(side, old.interfaces[name]) for side, _ in pairs] for name in removed
+    }
+    after = {name: [_signature(side, new.interfaces[name]) for _, side in pairs] for name in added}
+    return {name: [other for other in added if after[other] == before[name]] for name in removed}
+
+
+def _renames(candidates: dict[str, list[str]]) -> dict[str, str]:
+    """Return old name -> new name for the candidates that are the only match on both sides."""
+    claims = [name for names in candidates.values() for name in names]
+    return {
+        name: found[0]
+        for name, found in candidates.items()
+        if len(found) == 1 and claims.count(found[0]) == 1
+    }
+
+
+def compare_interface(
+    old: Project, new: Project, name: str, renamed_from: str | None = None
+) -> InterfaceReport:
+    """Compare interface `name` of two valid projects; `renamed_from` is its name in `old`."""
+    before, after = old.interfaces.get(renamed_from or name), new.interfaces.get(name)
     report = InterfaceReport(
-        name, None if before is None else before.version, None if after is None else after.version
+        name,
+        None if before is None else before.version,
+        None if after is None else after.version,
+        renamed_from=renamed_from,
+        project_versions=(old.version, new.version),
+        file="" if after is None else after.source.file,
+        project_file=new.source.file,
     )
     report.nodes = tuple(
         sorted(set(before.nodes if before else ()) | set(after.nodes if after else ()))
@@ -604,6 +736,9 @@ def compare_interface(old: Project, new: Project, name: str) -> InterfaceReport:
         report.changes.append(Change(severity, f"interface {name}", text))
         return report
     comparison = _Comparison(old, new)
+    if renamed_from is not None:
+        text = f"renamed from {renamed_from} (the name is not on the wire)"
+        comparison.add(Change(COMPATIBLE, f"interface {name}", text), "")
     for sides in comparison.pairs():
         _compare_framing(before, after, sides, comparison)
         _compare_frame(before, after, sides, comparison)
@@ -636,9 +771,37 @@ def affected_nodes(reports: list[InterfaceReport]) -> list[str]:
 def compare_projects(
     old: Project, new: Project, interfaces: list[str] | None = None
 ) -> list[InterfaceReport]:
-    """Compare the named interfaces (default: every interface of either project)."""
+    """Compare the named interfaces (default: every interface of either project).
+
+    A renamed interface can be named by its old or its new name and gives one report.
+    """
+    candidates = _rename_candidates(old, new)
+    renames = _renames(candidates)
+    origins = {after: before for before, after in renames.items()}
     names = interfaces or sorted(set(old.interfaces) | set(new.interfaces))
-    return [compare_interface(old, new, name) for name in names]
+    reports = []
+    for name in dict.fromkeys(renames.get(name, name) for name in names):
+        report = compare_interface(old, new, name, origins.get(name))
+        similar = candidates.get(name)
+        if report.removed and similar:
+            have = "has" if len(similar) == 1 else "have"
+            text = (
+                f"removed; perhaps renamed: {', '.join(similar)} {have} the same header, framing "
+                "and message ids, but the match is not unique"
+            )
+            report.changes = [Change(BREAKING, f"interface {name}", text)]
+        reports.append(report)
+    return reports
+
+
+def _unknown_interfaces(old: Project, new: Project, names: list[str] | None) -> list[Issue]:
+    """Return an error for every requested interface that neither version has."""
+    known = set(old.interfaces) | set(new.interfaces)
+    return [
+        Issue(new.source.file, None, f"/interfaces/{name}", "no such interface in either version")
+        for name in names or ()
+        if name not in known
+    ]
 
 
 def _load_valid(location: Path) -> tuple[Project | None, list[Issue]]:
@@ -658,6 +821,9 @@ def compare_paths(
     issues = old_issues + new_issues
     if old_project is None or new_project is None:
         return [], issues
+    unknown = _unknown_interfaces(old_project, new_project, interfaces)
+    if unknown:
+        return [], issues + unknown
     return compare_projects(old_project, new_project, interfaces), issues
 
 
@@ -672,9 +838,7 @@ def main(argv: list[str] | None = None) -> int:
     for issue in issues:
         sys.stdout.write(f"{issue}\n")
     for report in reports:
-        sys.stdout.write(f"{report.summary()}\n")
-        for change in report.changes:
-            sys.stdout.write(f"  {change}\n")
+        sys.stdout.write(report.text())
     failed = errors_only(issues) or any(not report.version_ok for report in reports)
     return 1 if failed else 0
 

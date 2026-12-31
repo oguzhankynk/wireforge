@@ -26,7 +26,7 @@ jobs:
 | Check | Meaning |
 |-------|---------|
 | Validation | the structural and semantic rules of docs/SCHEMA_SPEC.md |
-| Wire compatibility | per interface: the version bump the change needs (none, patch, minor, major) against the bump made; red when the version is too low |
+| Wire compatibility | per interface: the version bump the change needs (none, patch, minor, major) against the bump made; red when the version is too low. A removed interface needs a major bump of the project version |
 | Tests | the result line of the generated tests (and the coverage gate of the generated code) |
 
 The changes of each interface are listed (the first 20), so a reviewer sees what moved on the wire. A project that did
