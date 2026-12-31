@@ -249,6 +249,11 @@ inline std::string hex(Span<const std::uint8_t> bytes) {
     return text.str();
 }
 
+/// @brief Hex dump of @p bytes, "-" for no bytes.
+inline std::string hex_or_dash(Span<const std::uint8_t> bytes) {
+    return bytes.empty() ? std::string("-") : hex(bytes);
+}
+
 /// @brief true when @p lhs and @p rhs hold the same bytes.
 inline bool same_bytes(Span<const std::uint8_t> lhs, Span<const std::uint8_t> rhs) noexcept {
     if (lhs.size() != rhs.size()) {
@@ -1979,6 +1984,7 @@ def hlr_vector_test_source(project: Project, runs: list[VectorRun]) -> str:
 HARNESS_HEAD = """\
 using wireforge::Span;
 using wireforge::Status;
+using wireforge::testing::hex_or_dash;
 
 /// Bytes of a hex string ("-" is empty); false for malformed text.
 bool parse_hex(const std::string& text, std::vector<std::uint8_t>& bytes) {
@@ -1997,10 +2003,6 @@ bool parse_hex(const std::string& text, std::vector<std::uint8_t>& bytes) {
         bytes.push_back(static_cast<std::uint8_t>(std::stoul(pair, nullptr, 16)));
     }
     return true;
-}
-
-std::string hex_or_dash(Span<const std::uint8_t> bytes) {
-    return bytes.empty() ? std::string("-") : wireforge::testing::hex(bytes);
 }
 
 /// Decodes @p payload, encodes the result again and describes both steps.
@@ -2050,6 +2052,11 @@ int main() {
 """
 
 
+def _no_certain_message(project: Project) -> bool:
+    """Whether a profile can be without messages, so that the code for them uses no parameter."""
+    return all(message.condition is not None for message in project.messages.values())
+
+
 def diff_harness_source(project: Project) -> str:
     """Line-based harness used by `wireforge.differential` (one executable per profile)."""
     out = Writer()
@@ -2065,6 +2072,9 @@ def diff_harness_source(project: Project) -> str:
     out.line()
     out.line("std::string message(const std::string& name, Span<const std::uint8_t> payload) {")
     out.indent()
+    if _no_certain_message(project):
+        out.line("static_cast<void>(name);")
+        out.line("static_cast<void>(payload);")
     for message in project.messages.values():
         if message.condition is not None:
             out.line(f"#if {names.condition(message.condition)}")
@@ -2082,6 +2092,9 @@ def diff_harness_source(project: Project) -> str:
     out.line()
     out.line("std::string frame(const std::string& name, Span<const std::uint8_t> bytes) {")
     out.indent()
+    if not project.interfaces:
+        out.line("static_cast<void>(name);")
+        out.line("static_cast<void>(bytes);")
     for interface in sorted(project.interfaces):
         ns = f"model::{interface}"
         out.line(f'if (name == "{interface}") {{')
@@ -2104,10 +2117,8 @@ FUZZ_HEAD = """\
 using wireforge::Span;
 using wireforge::Status;
 
-/// Stops the fuzzer: a decoded value did not survive encode/decode unchanged.
-[[noreturn]] void broken_round_trip() noexcept { std::abort(); }
-
 /// Decodes @p input; a value that encodes must decode and encode to the same bytes again.
+/// std::abort() stops the fuzzer when it does not.
 template <typename T>
 void round_trip(Span<const std::uint8_t> input, const wireforge::Encoding& encoding) noexcept {
     T value{};
@@ -2122,14 +2133,14 @@ void round_trip(Span<const std::uint8_t> input, const wireforge::Encoding& encod
     const Span<const std::uint8_t> encoded(first.data(), first_size);
     T again{};
     if (deserialize(encoded, again, encoding) != Status::Ok) {
-        broken_round_trip();
+        std::abort();
     }
     wireforge::testing::WireBuffer<T> second{};
     std::size_t second_size = 0U;
     if (serialize(again, Span<std::uint8_t>(second), second_size, encoding) != Status::Ok ||
         !wireforge::testing::same_bytes(encoded,
                                         Span<const std::uint8_t>(second.data(), second_size))) {
-        broken_round_trip();
+        std::abort();
     }
 }
 
@@ -2161,7 +2172,7 @@ def fuzz_source(project: Project) -> str:
     out.line()
     out.line("} // namespace")
     out.line()
-    targets = len(project.messages) + len(project.interfaces)
+    targets = max(len(project.messages) + len(project.interfaces), 1)
     out.line("/// @brief libFuzzer entry point.")
     out.line('extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {')
     out.indent()
@@ -2170,6 +2181,8 @@ def fuzz_source(project: Project) -> str:
     out.line("    return 0;")
     out.line("}")
     out.line("const Span<const std::uint8_t> input = all.subspan(1U);")
+    if not project.interfaces and _no_certain_message(project):
+        out.line("static_cast<void>(input);")
     out.line(f"switch (all[0] % {targets}U) {{")
     index = 0
     for message in project.messages.values():
@@ -2246,6 +2259,16 @@ private:
     int failures_ = 0;
 };
 
+/// Decoding @p payload as a @p T gives @p expected.
+template <typename T>
+void decode_status(Checks& checks, const char* name, Bytes payload, Status expected,
+                   const wireforge::Encoding& encoding) noexcept {
+    T value{};
+    checks.expect(deserialize(payload, value, encoding) == expected, name, "decode status");
+}
+"""
+
+SELFTEST_COMPARE = """\
 bool same(Bytes lhs, Bytes rhs) noexcept {
     if (lhs.size() != rhs.size()) {
         return false;
@@ -2273,7 +2296,9 @@ void round_trip(Checks& checks, const char* name, const T& expected, Bytes paylo
     checks.expect(again == Status::Ok && same(Bytes(buffer.data(), size), payload), name,
                   "encode the decoded value");
 }
+"""
 
+SELFTEST_LOOPBACK = """\
 /// @p frame sent through a loopback link reaches the handler with @p payload.
 template <typename Loop>
 void loopback(Checks& checks, const char* name, Loop& loop, Bytes frame, Bytes payload) noexcept {
@@ -2283,14 +2308,6 @@ void loopback(Checks& checks, const char* name, Loop& loop, Bytes frame, Bytes p
     checks.expect(polled.frames == 1U && polled.errors == 0U, name, "dispatch");
     checks.expect(loop.recorder.count() == 1U && same(loop.recorder.last(), payload), name,
                   "handler");
-}
-
-/// Decoding @p payload as a @p T gives @p expected.
-template <typename T>
-void decode_status(Checks& checks, const char* name, Bytes payload, Status expected,
-                   const wireforge::Encoding& encoding) noexcept {
-    T value{};
-    checks.expect(deserialize(payload, value, encoding) == expected, name, "decode status");
 }
 """
 
@@ -2317,22 +2334,33 @@ class _SelfTest:
             [*_interface_includes(self.project), "handlers.hpp"],
             ("array", "charconv", "cstddef", "cstdint", "cstdio", "iterator"),
         )
-        for text in SELFTEST_HEAD.splitlines():
-            out.line(text)
-        out.line()
+        checks = Writer()
+        self.out = checks
         for index, vector in enumerate(vectors):
-            _open_profile(out, vector["profile"])
+            _open_profile(checks, vector["profile"])
             self.golden(index, vector)
-            _close_profile(out, vector["profile"])
+            _close_profile(checks, vector["profile"])
         for profile in profiles:
-            _open_profile(out, profile.profile)
+            _open_profile(checks, profile.profile)
             for message in profile.messages:
                 self.decodes(profile.profile, message)
-            _close_profile(out, profile.profile)
+            _close_profile(checks, profile.profile)
         for run in runs:
-            _open_profile(out, run.profile)
+            _open_profile(checks, run.profile)
             self.requirement_vector(run)
-            _close_profile(out, run.profile)
+            _close_profile(checks, run.profile)
+        self.out = out
+        body = checks.text()
+        # Only the helpers that the checks call: a compiler warns about a function without a use,
+        # and a project without interfaces has no link to loop a frame back through.
+        parts = [SELFTEST_HEAD]
+        if any(call in body for call in ("same(", "round_trip(", "loopback(")):
+            parts.append(SELFTEST_COMPARE)
+        if "loopback(" in body:
+            parts.append(SELFTEST_LOOPBACK)
+        for text in "\n".join([*parts, body]).splitlines():
+            out.line(text)
+        out.line()
         out.line("} // namespace")
         out.line()
         self.main([profile.profile for profile in profiles])
