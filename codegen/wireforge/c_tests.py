@@ -175,6 +175,14 @@ class Assignments:
                 lines.append(f"{slot} = {self.literal(item, element)};")
         return lines
 
+    def header(self, interface: Interface, values: dict[str, Any], target: str) -> list[str]:
+        """Return the assignments of the header fields the sender has to set (SR-29)."""
+        return [
+            f"{target}.{item.name} = {self.literal(item, values[item.name])};"
+            for item in interface.header or ()
+            if item.name in values
+        ]
+
     def edit(self, edit: Edit) -> str:
         """Return the statement of an edit of the pattern value."""
         target = f"value.{edit.target}"
@@ -698,11 +706,12 @@ def message_test_source(
 
 
 def _golden_frame(
-    project: Project, interface: Interface, message: Struct, frame: bytes, payload: bytes
+    project: Project, vector: dict[str, Any], interface: Interface, message: Struct
 ) -> list[str]:
+    """Return the statements that check the frame of a golden vector."""
+    frame, payload = bytes.fromhex(vector["frame"]), bytes.fromhex(vector["payload"])
     way = message_way(project, interface.name, message.name)
     sends, receives = way != "receive", way != "send"
-    """Return the statements that check the frame of a golden vector."""
     names = CNames(project)
     ip = f"{names.prefix}_{interface.name}"
     ok = _status("Ok")
@@ -716,6 +725,7 @@ def _golden_frame(
         "}};",
         f"{ip}_header header{{}};",
         f"{ip}_header_init(&header);",
+        *Assignments(project).header(interface, vector.get("header", {}), "header"),
     ]
     if sends:
         lines += [
@@ -791,10 +801,7 @@ def golden_test_source(project: Project, vectors: list[dict[str, Any]]) -> str:
             f"EXPECT_TRUE(golden_round_trip<{api}>(expected, kPayload.data(), kPayload.size(), "
             "&encoding));"
         )
-        frame = bytes.fromhex(vector["frame"])
-        for text in _golden_frame(
-            project, interface, message, frame, bytes.fromhex(vector["payload"])
-        ):
+        for text in _golden_frame(project, vector, interface, message):
             out.line(text)
         out.dedent()
         out.line("}")
@@ -1186,9 +1193,8 @@ class _InterfaceTests:
                 self.points.require(kind, profile, name, message)
             if needs_frame_check(interface):
                 self.points.require("receiver_check", profile, name, message)
-        for index, size, _ in cases.defaults:
-            if size > 0:
-                self.points.require("frame_room", profile, name, interface.messages[index].name)
+        for case in cases.rooms:
+            self.points.require("frame_room", profile, name, interface.messages[case.index].name)
         for index, _ in cases.raw_errors:
             message = interface.messages[index].name
             if message in messages:
@@ -1705,29 +1711,31 @@ class _InterfaceTests:
 
     def too_small(self, cases: InterfaceCases, suite: str) -> None:
         interface = cases.interface
-        sized = [item for item in cases.defaults if item[1] > 0]
-        if not sized:
+        if not cases.rooms:
             return
         ip = self.ip(cases)
-        for index, _, _ in sized:
-            self.exercise("frame_room", cases, interface.messages[index].name)
+        for case in cases.rooms:
+            self.exercise("frame_room", cases, interface.messages[case.index].name)
         lines = [
-            f"std::array<std::uint8_t, {max(item[2] for item in sized)}U> buffer{{}};",
+            f"std::array<std::uint8_t, {max(case.overhead for case in cases.rooms)}U> buffer{{}};",
             "std::size_t size = 1U;",
             f"{ip}_header header{{}};",
             f"{ip}_header_init(&header);",
         ]
-        for index, frame_size, overhead in sized:
-            message = interface.messages[index].name
+        for case in cases.rooms:
+            message = interface.messages[case.index].name
+            struct = self.project.messages[message]
+            values = Assignments(self.project).struct(struct, case.value or {}, "value")
             type_name = self.names.tname(message)
             lines += [
                 "{",
                 f"    {type_name} value{{}};",
                 f"    {self.names.function(message, 'init')}(&value);",
+                *(f"    {text}" for text in values),
             ]
             rooms = [0]
-            if 0 < overhead < frame_size:
-                rooms.append(overhead)  # room for header and trailer, none for the payload
+            if 0 < case.overhead < case.size:
+                rooms.append(case.overhead)  # room for header and trailer, none for the payload
             for room in rooms:
                 call = f"{ip}_encode_{message}(&value, &header, buffer.data(), {room}U, &size)"
                 lines += [

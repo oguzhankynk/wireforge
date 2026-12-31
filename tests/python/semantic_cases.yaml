@@ -614,3 +614,36 @@
   nodes: true
   patch:
     - { set: [interfaces, main, messages], value: [] }
+
+# SR-29 fields that start outside their range (warnings)
+- name: start_below_min
+  rule: SR-29
+  expect: "field op starts at 0, below min 1"
+  patch: [{ del: [messages, Command, fields, 0, default] }]
+- name: start_above_max
+  rule: SR-29
+  expect: "field x starts at 0, above max -5"
+  patch:
+    - { set: [types, Point, fields, 0, max], value: -5 }
+    - { del: [types, Point, fields, 0, default] }
+- name: start_outside_an_expression_in_one_profile
+  rule: SR-29
+  expect: "below min 1 in profile 'large'"
+  patch:
+    - { set: [messages, Status, fields, 7, min], value: MAX_ITEMS / 6 }
+    - { del: [messages, Status, fields, 7, if] }
+- name: default_list_shorter_than_the_array
+  rule: SR-29
+  expect: "field extra starts at 0, below min 3"
+  patch:
+    - { set: [messages, Status, fields, 7, min], value: 3 }
+    - { set: [messages, Status, fields, 7, occurs], value: { max: 4 } }
+    - { set: [messages, Status, fields, 7, default], value: [5, 6] }
+- name: count_starts_below_its_min
+  rule: SR-29
+  expect: "until the number of elements of points is changed"
+  patch: [{ set: [messages, Status, fields, 1, min], value: 1 }]
+- name: array_starts_with_too_few_elements
+  rule: SR-29
+  expect: "field data starts with 0 elements, fewer than occurs.min 2"
+  patch: [{ set: [messages, Blob, fields, 1, occurs, min], value: 2 }]

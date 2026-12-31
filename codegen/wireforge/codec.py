@@ -113,6 +113,9 @@ class Settings:
     check_encode: bool = True
     check_decode: bool = True
     allow_trailing: bool = False
+    # Report the first error in the order of the generated validate(), which has no count fields:
+    # the size of an array and the range of its count field are checked with the array.
+    counts_with_arrays: bool = False
 
 
 @dataclass
@@ -376,8 +379,8 @@ class ReferenceCodec:
         return number
 
     def _check_range(self, item: Field, number: float, path: str, *, enabled: bool) -> None:
-        if not enabled:
-            return
+        if not enabled or (item.reserved and item.const is None):
+            return  # a reserved field is written as it is and ignored when received
         low, high = self.bound(item.min), self.bound(item.max)
         # Written as negated >= / <= so that NaN is out of range, like the generated C++.
         below = low is not None and not number >= low
@@ -493,8 +496,27 @@ class ReferenceCodec:
                 path = f"{state.path}/{item.name}"
                 current = value.get(item.name, self._default_field(item))
                 targets[name] = len(self._sequence(item, current, path))
-                self._check_count(item, targets[name], path)
         return targets
+
+    def _count_settings(
+        self, state: _Struct, item: Field, value: dict[str, Any], settings: Settings
+    ) -> Settings:
+        """Check the arrays counted by `item`, if any; return the settings to write `item` with.
+
+        Called when `item` is written, so that the first error in field order is reported. Every
+        array is checked again when it is written itself.
+        """
+        if item.name not in state.counts:
+            return settings
+        if settings.counts_with_arrays:
+            return dataclasses.replace(settings, check_encode=False)
+        for array in state.fields:
+            count = array.occurs.count if array.occurs is not None else None
+            if _plain_name(count) == item.name:
+                path = f"{state.path}/{array.name}"
+                current = value.get(array.name, self._default_field(array))
+                self._check_count(array, len(self._sequence(array, current, path)), path)
+        return settings
 
     def _field_value(self, state: _Struct, item: Field, value: dict[str, Any]) -> object:
         if item.name in state.counts:
@@ -529,7 +551,10 @@ class ReferenceCodec:
                 current = self._field_value(state, item, value)
                 state.values[item.name] = current
                 if item.occurs is None:
-                    self._encode_element(out, item, current, item_path, ctx)
+                    settings = self._count_settings(state, item, value, ctx.settings)
+                    changed = settings is not ctx.settings
+                    own = dataclasses.replace(ctx, settings=settings) if changed else ctx
+                    self._encode_element(out, item, current, item_path, own)
                 else:
                     self._encode_occurs(out, state, item, current, ctx)
             state.ranges[item.name] = (start, len(out))
@@ -564,6 +589,11 @@ class ReferenceCodec:
         self._check_count(item, len(elements), path)
         occurs = item.occurs
         count = occurs.count if occurs is not None else None
+        if ctx.settings.counts_with_arrays:
+            for counter in state.fields:
+                if counter.name == _plain_name(count):
+                    enabled = ctx.settings.check_encode
+                    self._check_range(counter, len(elements), path, enabled=enabled)
         if count is not None and _plain_name(count) is None:
             expected = self._count(item, state, path)
             if expected != len(elements):
@@ -607,8 +637,11 @@ class ReferenceCodec:
         used = 0
         for leaf, current, path in leaves:
             bits = leaf.bits or 0
+            own = settings
+            if path == f"{state.path}/{leaf.name}":  # not a field of a nested bit struct
+                own = self._count_settings(state, leaf, value, settings)
             number = self._to_int(leaf, current, path)
-            self._check_range(leaf, number, path, enabled=settings.check_encode)
+            self._check_range(leaf, number, path, enabled=own.check_encode)
             shift = total - used - bits if settings.bit_order == "msb_first" else used
             container |= (number % (1 << bits)) << shift
             used += bits
@@ -698,11 +731,7 @@ class ReferenceCodec:
         inner = self.project.types.get(item.type)
         if inner is None:
             return BUILTIN_BITS[self._base(item)] // BYTE_BITS
-        out = bytearray()
-        self._encode_struct(
-            out, inner.fields, self._default_struct(inner.fields), "", _Ctx(Settings())
-        )
-        return len(out)
+        return self._part_size(inner.fields, Settings())
 
     def _decode_occurs(self, reader: _Reader, state: _Struct, item: Field, ctx: _Ctx) -> object:
         path = f"{state.path}/{item.name}"
@@ -803,7 +832,9 @@ class ReferenceCodec:
 
     def _part_size(self, fields: tuple[Field, ...], settings: Settings) -> int:
         out = bytearray()
-        self._encode_struct(out, fields, {}, "", _Ctx(settings))
+        # Only the size counts: the start values need not be in the range of their fields.
+        unchecked = dataclasses.replace(settings, check_encode=False)
+        self._encode_struct(out, fields, {}, "", _Ctx(unchecked))
         return len(out)
 
     def _length_value(self, iface: Interface, sizes: tuple[int, int, int]) -> int:

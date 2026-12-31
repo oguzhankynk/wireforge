@@ -1,8 +1,10 @@
 """Golden vectors: reference encodings of every message of a project, per profile and interface.
 
 Each vector holds a value, its payload bytes and its complete frame. Two samples are produced per
-message: `default` (the `init()` value) and `pattern` (every field set to a non-trivial value
-inside its range, arrays filled to capacity, optional fields present). Vectors are stored as JSON
+message: `default` (the `init()` value, with a value inside the range for every field that starts
+outside it, SR-29) and `pattern` (every field set to a non-trivial value inside its range, arrays
+filled to capacity, optional fields present). A vector has a `header` when a header field starts
+outside its range: the values the sender sets. Vectors are stored as JSON
 and are the shared truth for the reference codec and the generated C++ tests.
 """
 
@@ -17,10 +19,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from wireforge import expr
-from wireforge.codec import CodecError, ReferenceCodec
+from wireforge.codec import FLOAT32_MAX, CodecError, ReferenceCodec
 from wireforge.expr import ExprError
 from wireforge.loader import load_project
-from wireforge.model import FLOAT_TYPES, Field, Project
+from wireforge.model import FLOAT_TYPES, Field, Interface, Project
+from wireforge.validate import FILLED_ROLES
 
 if TYPE_CHECKING:
     from wireforge.codec import ChecksumPlugin
@@ -28,6 +31,7 @@ if TYPE_CHECKING:
 
 FLOAT_SPAN = 1000.0
 CHAR_PATTERN = "WireForge"
+BYTE_MAX = 255
 
 
 def _f32(value: float) -> float:
@@ -35,7 +39,7 @@ def _f32(value: float) -> float:
 
 
 class Sampler:
-    """Builds the `pattern` sample of a message."""
+    """Builds the samples of a message."""
 
     def __init__(self, codec: ReferenceCodec) -> None:
         """Sample values in the profile of `codec`."""
@@ -52,6 +56,103 @@ class Sampler:
                 continue
             value[item.name] = self.field(item, value)
         return value
+
+    # --- start values inside their ranges (SR-29) -----------------------------------------------
+
+    def start(self, message: str) -> dict[str, Any]:
+        """Return the `init()` value of a message with the fields outside their range moved in."""
+        fields = self.project.messages[message].fields
+        return self._inside_struct(fields, self.codec.default_value(message))
+
+    def header(self, interface: Interface) -> dict[str, Any]:
+        """Return a value for every header field the sender sets that starts outside its range."""
+        values: dict[str, Any] = {}
+        for item in interface.header or ():
+            if item.const is not None or item.role in FILLED_ROLES or item.checksum is not None:
+                continue
+            if item.reserved:  # not a member of the header, and its range is not checked
+                continue
+            start = 0 if item.default is None else item.default
+            inside = self._inside_scalar(item, start, 0)
+            if inside != start:
+                values[item.name] = inside
+        return values
+
+    def _inside_struct(self, fields: tuple[Field, ...], value: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for item in fields:
+            if item.name not in value:
+                continue
+            start = value[item.name]
+            if item.checksum is None and item.const is None and not item.reserved:
+                start = self._inside_field(item, start, fields, result)
+            result[item.name] = start
+        return result
+
+    def _inside_field(
+        self, item: Field, start: object, fields: tuple[Field, ...], before: dict[str, Any]
+    ) -> object:
+        if item.occurs is None:
+            return self._inside_element(item, start, 0)
+        if not isinstance(start, (list, str)):
+            return start
+        count = self._start_length(item, len(start), fields, before)
+        more = self._array_field(item, before)
+        if isinstance(start, str) or not isinstance(more, list):
+            text = f"{start}{str(more)[len(start) :]}"
+            return text[:count]
+        kept = [self._inside_element(item, element, index) for index, element in enumerate(start)]
+        return [*kept, *more[len(kept) :]][:count]
+
+    def _start_length(
+        self, item: Field, given: int, fields: tuple[Field, ...], before: dict[str, Any]
+    ) -> int:
+        """Return how many elements an array needs to be valid, at least the ones it starts with."""
+        occurs = item.occurs
+        if occurs is None:
+            return given
+        if occurs.count is None and not occurs.fill:
+            padded = item.type == "char" and self._accepts(item, 0)
+            return given if padded else self.length(item, before)
+        name = occurs.count.strip() if isinstance(occurs.count, str) else ""
+        if occurs.count is not None and not name.isidentifier():
+            return self.length(item, before)
+        least = (
+            0
+            if occurs.min is None
+            else self.codec.validator.static_value(occurs.min, self.codec.variant)
+        )
+        limits = [self.codec.bound(counter.min) for counter in fields if counter.name == name]
+        return max([given, least or 0, *(int(limit or 0) for limit in limits)])
+
+    def _inside_element(self, item: Field, start: object, index: int) -> object:
+        inner = self.project.types.get(item.type)
+        if inner is not None and isinstance(start, dict):
+            return self._inside_struct(inner.fields, start)
+        return self._inside_scalar(item, start, index)
+
+    def _inside_scalar(self, item: Field, start: object, index: int) -> object:
+        """Return `start`, or the nearest value the range of the field accepts."""
+        enum = self.project.enums.get(item.type)
+        number = enum.values.get(start) if enum is not None and isinstance(start, str) else start
+        if isinstance(number, str) and len(number) == 1:
+            number = ord(number)
+        if not isinstance(number, (int, float)) or self._accepts(item, number):
+            return start
+        if enum is not None or item.type == "char":
+            return self.scalar(item, index)
+        low, high = self.bounds(item)
+        nearest = low if number < low else high
+        if item.type in FLOAT_TYPES:
+            rounded = _f32(nearest) if item.type == "f32" else float(nearest)
+            return rounded if self._accepts(item, rounded) else self.scalar(item, index)
+        return int(nearest)
+
+    def _accepts(self, item: Field, number: float) -> bool:
+        low, high = self.codec.bound(item.min), self.codec.bound(item.max)
+        return (low is None or number >= low) and (high is None or number <= high)
+
+    # --- pattern --------------------------------------------------------------------------------
 
     def length(self, item: Field, value: dict[str, Any]) -> int:
         """Return the element count of an array (capacity, or its count expression)."""
@@ -107,11 +208,17 @@ class Sampler:
         enum = self.project.enums.get(item.type)
         if enum is not None:
             members = sorted(enum.values, key=lambda name: enum.values[name])
+            members = [m for m in members if self._accepts(item, enum.values[m])] or members
             return members[(len(members) - 1 - index) % len(members)]
         if item.type == "bool":
             return index % 2 == 0
         if item.type == "char":
-            return chr(ord("A") + index % 26)
+            code = ord("A") + index % 26
+            if self._accepts(item, code):
+                return chr(code)
+            first = int(self.codec.bound(item.min) or 0)
+            last = int(self.codec.bound(item.max) or BYTE_MAX)
+            return chr(first + index % (last - first + 1))
         low, high = self.bounds(item)
         if item.type in FLOAT_TYPES:
             number = low + (high - low) * 0.75
@@ -126,6 +233,12 @@ class Sampler:
             low, high = self.codec.int_range(item)
         lower = self.codec.bound(item.min)
         upper = self.codec.bound(item.max)
+        if item.type in FLOAT_TYPES:  # a limit beyond the usual span moves the span there
+            largest = FLOAT32_MAX if item.type == "f32" else sys.float_info.max
+            if lower is not None and lower > high:
+                high = min(lower + max(FLOAT_SPAN, abs(lower)), largest)
+            if upper is not None and upper < low:
+                low = max(upper - max(FLOAT_SPAN, abs(upper)), -largest)
         return (
             low if lower is None else max(low, lower),
             high if upper is None else min(high, upper),
@@ -147,11 +260,15 @@ def _profiles(project: Project) -> list[str | None]:
 
 
 def _vector(
-    codec: ReferenceCodec, interface: str, message: str, sample: tuple[str, dict[str, Any]]
+    codec: ReferenceCodec,
+    interface: str,
+    message: str,
+    sample: tuple[str, dict[str, Any]],
+    header: dict[str, Any],
 ) -> dict[str, Any]:
     name, value = sample
     payload = codec.encode_message(message, value, interface)
-    frame = codec.encode_frame(interface, message, value)
+    frame = codec.encode_frame(interface, message, value, header)
     return {
         "interface": interface,
         "message": message,
@@ -159,6 +276,7 @@ def _vector(
         "value": codec.decode_message(message, payload, interface),
         "payload": payload.hex(),
         "frame": frame.hex(),
+        **({"header": header} if header else {}),
     }
 
 
@@ -171,6 +289,7 @@ def vectors(
         codec = ReferenceCodec(project, profile, plugins)
         sampler = Sampler(codec)
         for interface_name, interface in sorted(project.interfaces.items()):
+            header = sampler.header(interface)
             for entry in interface.messages:
                 message = project.messages[entry.name]
                 if not holds(entry.condition, codec.variant) or not holds(
@@ -179,11 +298,11 @@ def vectors(
                     continue  # the message does not exist in this profile
                 fields = message.fields
                 samples = (
-                    ("default", codec.default_value(entry.name)),
+                    ("default", sampler.start(entry.name)),
                     ("pattern", sampler.struct(fields)),
                 )
                 for sample in samples:
-                    vector = _vector(codec, interface_name, entry.name, sample)
+                    vector = _vector(codec, interface_name, entry.name, sample, header)
                     result.append({"profile": profile, **vector})
     return result
 

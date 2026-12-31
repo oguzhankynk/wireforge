@@ -50,6 +50,7 @@ FLOAT32_MAX = struct.unpack(">f", bytes.fromhex("7f7fffff"))[0]
 CHECK_INPUT = b"123456789"
 ROLE_TYPES_UNSIGNED = frozenset({"message_id", "payload_length", "sequence", "protocol_version"})
 SINGLE_ROLES = ("message_id", "payload_length")
+FILLED_ROLES = frozenset({"sync", "message_id", "payload_length", "protocol_version"})
 
 CPP_KEYWORDS = frozenset(
     {
@@ -824,6 +825,7 @@ class Validator:
             self._field_checksum(field, index, context)
             self._field_values(field, at)
             self._check_scaling(field, at)
+            self._check_first_count(field)
             self._condition(field.condition, at.below("/if"), context)
         pure_bits_type = item is not None and item.message is None and self._pure_bits(item)
         self._bit_groups(context, check_total=not pure_bits_type)
@@ -1026,6 +1028,7 @@ class Validator:
         limits = (lows, highs, type_range)
         if field.default is not None:
             self._check_default(field, at.below("/default"), kind, limits)
+        self._check_start(field, kind, (lows, highs))
         if field.const is not None:
             if field.occurs is not None:
                 self.report(at, "SR-6", f"field {field.name}: const cannot have occurs", "/const")
@@ -1057,6 +1060,96 @@ class Validator:
                 "has no default, so init() would start it with a value that is not a member"
             )
             self.report(at, "SR-23", message)
+
+    def _first_count(self, field: Field) -> int:
+        """Return the number of elements an array of variable size starts with."""
+        return len(field.default) if isinstance(field.default, (list, str)) else 0
+
+    def _counted_array(self, field: Field, variant: Variant) -> Field | None:
+        """Return the array whose size a field holds: it decides the value, not the default."""
+        for other in self._current.fields if self._current is not None else ():
+            count = other.occurs.count if other.occurs is not None else None
+            counted = isinstance(count, str) and count.strip() == field.name
+            if counted and self.present(other, variant):
+                return other
+        return None
+
+    def _starts_at_zero(self, field: Field, kind: str, variant: Variant) -> bool:
+        """Whether `init()` starts the field, or an element of it, at 0 for want of a default.
+
+        Not when the sender fills the field, an array starts empty or an enum has no member 0
+        (SR-23). The ranges of a reserved field and of the elements of a `char` array are not
+        checked by the generated code.
+        """
+        if (
+            field.reserved
+            or field.const is not None
+            or field.checksum is not None
+            or field.role in FILLED_ROLES
+            or (field.type == "char" and field.occurs is not None)
+        ):
+            return False
+        if kind == "enum" and 0 not in self.project.enums[field.type].values.values():
+            return False
+        if field.occurs is None or field.default is None:
+            dynamic = field.occurs is not None and (field.occurs.count or field.occurs.fill)
+            return field.default is None and not dynamic
+        if field.occurs.count is not None or field.occurs.fill:
+            return False
+        # A list shorter than a fixed array leaves the other elements at zero.
+        capacity = self.static_value(field.occurs.max, variant) or 0
+        return isinstance(field.default, (list, str)) and len(field.default) < capacity
+
+    def _check_start(
+        self, field: Field, kind: str, bounds: tuple[dict[str, float], dict[str, float]]
+    ) -> None:
+        """SR-29: a field that starts outside its range is to be set before a value is valid."""
+        for variant in self.variants:
+            if not self.present(field, variant):
+                continue
+            array = self._counted_array(field, variant)
+            if array is None and not self._starts_at_zero(field, kind, variant):
+                continue
+            start = 0 if array is None else self._first_count(array)
+            low, high = bounds[0].get(variant.name), bounds[1].get(variant.name)
+            if low is not None and start < low:
+                problem = f"below min {low}"
+            elif high is not None and start > high:
+                problem = f"above max {high}"
+            else:
+                continue
+            header = self._current is not None and self._current.frame_part
+            if array is not None:
+                remedy = f"until the number of elements of {array.name} is changed"
+            else:
+                remedy = "until the field is set; give it a default inside its range"
+            effect = (
+                "the generated code does not check it and sends this value"
+                if header
+                else "a new value is not valid"
+            )
+            message = (
+                f"field {field.name} starts at {start}, {problem}{variant.label()}: "
+                f"{effect} {remedy}"
+            )
+            self.warn(field.source, "SR-29", message)
+            return
+
+    def _check_first_count(self, field: Field) -> None:
+        """SR-29: an array of variable size that starts with fewer elements than `occurs.min`."""
+        occurs = field.occurs
+        if occurs is None or occurs.min is None or not (occurs.count is not None or occurs.fill):
+            return
+        count = self._first_count(field)
+        for variant in self.variants:
+            low = self.static_value(occurs.min, variant)
+            if low is not None and count < low and self.present(field, variant):
+                message = (
+                    f"field {field.name} starts with {count} elements, fewer than occurs.min "
+                    f"{low}{variant.label()}: a new value is not valid until they are added"
+                )
+                self.warn(field.source, "SR-29", message, "/occurs/min")
+                return
 
     def _bound(self, field: Field, key: str, kind: str, at: _At) -> dict[str, float]:
         raw = getattr(field, key)

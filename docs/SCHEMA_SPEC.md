@@ -50,7 +50,8 @@ Multi-byte values are written byte by byte using the effective message endiannes
 ## 5. Field attributes
 `name`, `type`, `description`, `units` (documentation only), `scale`, `offset`, `bits`, `min`, `max`, `default`, `const`,
 `reserved`, `occurs`, `checksum`, `role` (header/trailer only), `if`, `since`, `deprecated`.
-- `default`: initial value of `init()`; fields without default are zero-initialized. Arrays accept a list.
+- `default`: initial value of `init()`; fields without default are zero-initialized (a warning when 0 is outside the
+  range, SR-29). Arrays accept a list.
   Enum defaults use the value name. A default must lie in `[min, max]` (SR-6).
 - `min`/`max`: numbers or expressions; checked on encode and/or decode per `range_check`.
   With `range_check.decode: false`, decoding succeeds and the caller can run `validate()`.
@@ -256,6 +257,14 @@ valid frame of a message that the unit only sends is not for it, and is not an e
   participants of that interface, and `direction` is not given. Without `nodes`, an interface has `direction` and uses
   neither `nodes` nor `from`.
 - SR-28 (warning) A node that takes part in no interface, or neither sends nor receives on an interface it lists.
+- SR-29 (warning) A field that starts outside its range: it has no `default` (or a list shorter than its fixed array),
+  so `init()` starts it at 0, and 0 is outside `[min, max]`; or a dynamic array starts with fewer elements than
+  `occurs.min` or than the `min` of its count field. The model is usable, because the application can set the field, but
+  a new value does not pass `validate()` and, with `range_check` on for encoding, does not encode before that. The
+  generated tests check this for the new value and use values inside the ranges elsewhere. The generated code does not
+  check the range of a header field: a frame carries the start value until the application sets the field. Reserved
+  fields, constants, checksums, `char` arrays (their elements are not checked by the generated code) and header fields
+  that the encoder fills are exempt.
 - SR-21 Every id in a `reqs` list names an entry of the `requirements` catalog (section 17). An unused catalog entry is
   not an error.
 
@@ -334,12 +343,13 @@ user_types:
 `wireforge.codec.ReferenceCodec` (one instance per profile) is the executable form of these rules; generated C++ must
 produce the same bytes and statuses (golden vectors in `tests/golden/`, regenerated with
 `python -m wireforge.golden <project> <file> [--plugins file.py]`).
-- Fields are written in declaration order; fields whose `if:` is false in the profile do not exist.
+- Fields are written in declaration order, and the first error in that order is the status; fields whose `if:` is false
+  in the profile do not exist.
 - `const` fields are written with their declared value; decoding another value is `ConstMismatch`. `reserved` fields are
   written as `default` (or zero) and accepted with any value on decode.
 - Occurrences: when `count` is a plain field name the encoder writes the element count into that field (the caller's
   value is ignored); other count expressions must equal the element count. Counts outside `[min, max]` are
-  `CountExceedsMax`, checked before the range of the count field. Fixed arrays need exactly `max` elements; fixed `char`
+  `CountExceedsMax`, checked when the count field is written, before its range. Fixed arrays need exactly `max` elements; fixed `char`
   arrays are zero padded (decode strips trailing zeros). `fill` consumes the rest of the payload, which must be a
   multiple of the element size (`InvalidLength`).
 - Values that do not fit the type or bit width are always `OutOfRange`; `min`/`max` and enum membership are checked when

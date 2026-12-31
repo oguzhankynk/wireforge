@@ -78,6 +78,20 @@ class EncodeCase:
     validated: str
 
 
+@dataclass(frozen=True)
+class FrameRoom:
+    """A message that encodes on an interface and the size of its frame.
+
+    `value` is None when that is the default value; a default outside its range (SR-29) does not
+    encode, and `value` then has the fields moved inside.
+    """
+
+    index: int
+    size: int
+    overhead: int
+    value: dict[str, Any] | None = None
+
+
 def _sent(interface: Interface, payload: bytes) -> bytes:
     """Return the payload as a frame of the interface carries it (trimmed trailing zeros)."""
     if not interface.trim_trailing_zeros:
@@ -124,7 +138,8 @@ class InterfaceCases:
     errors and the recovery are not predictable byte by byte. `default_frame_size` is the frame
     size of the first message's default value, `overhead` the size of header and trailer.
     `defaults` has, for every message the unit sends, the index, the frame size of its default value
-    (0 when it does not encode) and the size of header and trailer. `raw_errors` has, for every
+    (0 when it does not encode) and the size of header and trailer; `rooms` has a value of those
+    messages that encodes. `raw_errors` has, for every
     message of `frames` whose pattern payload has a rejected mutation, the index and the first such
     decode case, computed with the settings (byte order) of this interface.
     """
@@ -140,6 +155,7 @@ class InterfaceCases:
     defaults: tuple[tuple[int, int, int], ...] = ()
     raw_errors: tuple[tuple[int, DecodeCase], ...] = ()
     passive: tuple[tuple[int, bytes], ...] = ()
+    rooms: tuple[FrameRoom, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -235,7 +251,9 @@ class _ProfileOracle:
         return _outcome(lambda: self.codec.encode_message(message, value))
 
     def validated(self, message: str, value: dict[str, Any]) -> str:
-        settings = dataclasses.replace(self.codec.message_settings(message), check_encode=True)
+        settings = dataclasses.replace(
+            self.codec.message_settings(message), check_encode=True, counts_with_arrays=True
+        )
         return _status(lambda: self.codec.encode_message(message, value, settings=settings))
 
     def message(self, item: Struct) -> MessageCases:
@@ -406,10 +424,10 @@ class _ProfileOracle:
         resync = interface.framing.resync and interface.framing.kind != "none"
         exact = not resync or (bool(sync) and sync not in corrupt[1:])
         first_message = interface.messages[sent[0][0] if sent else frames[0][0]].name
-        default = _outcome(lambda: self.codec.encode_frame(interface.name, first_message))
-        size = len(default) if isinstance(default, bytes) else 0
-        payload = _sent(interface, self.codec.encode_message(first_message, None, interface.name))
-        overhead = size - len(payload) if size else 0
+        first_index = next(
+            index for index, entry in enumerate(interface.messages) if entry.name == first_message
+        )
+        _, size, overhead = self.default_sizes(interface, first_index)
         defaults = tuple(self.default_sizes(interface, index) for index, _ in sent)
         raw_errors = tuple(
             found for index, _ in frames if (found := self.raw_error(interface, index)) is not None
@@ -426,7 +444,17 @@ class _ProfileOracle:
             defaults,
             raw_errors,
             passive,
+            tuple(room for index, _ in sent for room in self.rooms(interface, index)),
         )
+
+    def rooms(self, interface: Interface, index: int) -> Iterator[FrameRoom]:
+        """Return the message with its default value, else with a value that encodes."""
+        name = interface.messages[index].name
+        for value in (None, self.sampler.start(name)):
+            _, size, overhead = self.frame_sizes(interface, index, value)
+            if size:
+                yield FrameRoom(index, size, overhead, value)
+                return
 
     def raw_error(self, interface: Interface, index: int) -> tuple[int, DecodeCase] | None:
         """Return the first rejected mutation of a message payload on this interface."""
@@ -451,15 +479,26 @@ class _ProfileOracle:
 
     def default_sizes(self, interface: Interface, index: int) -> tuple[int, int, int]:
         """Return (message index, frame size of the default value, header and trailer size)."""
+        return self.frame_sizes(interface, index, None)
+
+    def frame_sizes(
+        self, interface: Interface, index: int, value: dict[str, Any] | None
+    ) -> tuple[int, int, int]:
+        """Return the same for any value; the size is 0 when it does not encode."""
         name = interface.messages[index].name
-        default = _outcome(lambda: self.codec.encode_frame(interface.name, name))
-        size = len(default) if isinstance(default, bytes) else 0
-        payload = _sent(interface, self.codec.encode_message(name, None, interface.name))
-        return index, size, size - len(payload) if size else 0
+        payload = _outcome(lambda: self.codec.encode_message(name, value, interface.name))
+        header = self.sampler.header(interface)
+        frame = _outcome(lambda: self.codec.encode_frame(interface.name, name, value, header))
+        if isinstance(payload, str) or isinstance(frame, str):
+            return index, 0, 0
+        return index, len(frame), len(frame) - len(_sent(interface, payload)) if frame else 0
 
     def frame(self, interface: Interface, message: Struct) -> Outcome:
         pattern = self.sampler.struct(message.fields)
-        return _outcome(lambda: self.codec.encode_frame(interface.name, message.name, pattern))
+        header = self.sampler.header(interface)
+        return _outcome(
+            lambda: self.codec.encode_frame(interface.name, message.name, pattern, header)
+        )
 
     def sync_bytes(self, interface: Interface) -> bytes:
         settings = self.codec.interface_settings(interface)

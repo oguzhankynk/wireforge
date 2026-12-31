@@ -374,7 +374,10 @@ class Generator:
         """Return a frame of a random value, or None when the reference codec rejects it."""
         try:
             return self.codec.encode_frame(
-                interface, message.name, self.sampler.struct(message.fields)
+                interface,
+                message.name,
+                self.sampler.struct(message.fields),
+                golden.Sampler(self.codec).header(self.project.interfaces[interface]),
             )
         except CodecError:
             return None

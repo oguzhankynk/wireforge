@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 INSTRUCTIONS = """\
 WireForge defines binary messages in YAML and generates C++17 code and tests from them.
 Typical flow: create_project, then upsert_entry (checksums, enums, interfaces, profiles) and
-upsert_struct (types, messages), validate_project until it reports no issues, generate_code,
+upsert_struct (types, messages), validate_project until it reports no errors, generate_code,
 run_tests, lifecycle_docs (requirements, design, test and traceability documents). Use
 dry_run=true to preview a change as a diff. Field definitions follow
 schema/project.schema.json: {name, type, bits?, min?, max?, default?, occurs?: {max, count?,
