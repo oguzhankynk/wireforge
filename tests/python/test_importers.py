@@ -363,6 +363,29 @@ def test_csv_errors() -> None:
     }
 
 
+def test_byte_order_mark_is_ignored(tmp_path: Path) -> None:
+    table = tmp_path / "bom.csv"
+    table.write_bytes(b"\xef\xbb\xbfname,id,field,type\nReading,1,node,u8\n")
+    result = service.import_icd(table, tmp_path / "table", importers.Project("t"))
+    assert result.ok, result.text
+    header = tmp_path / "bom.h"
+    header.write_bytes(b"\xef\xbb\xbf#define N 4\nstruct S { uint8_t a[N]; };\n")
+    result = service.import_icd(header, tmp_path / "header", importers.Project("t"))
+    assert result.ok, result.text
+    project = load_project(tmp_path / "header").project
+    assert project is not None
+    assert list(project.defines) == ["N"]
+
+
+def test_semicolon_table_names_the_separator() -> None:
+    options = importers.Project("p")
+    with pytest.raises(importers.IcdImportError, match="separator must be a comma"):
+        importers.from_csv("name;id;field;type\nReading;1;node;u8\n", options)
+    with pytest.raises(importers.IcdImportError) as error:
+        importers.from_csv("name,type\n", options)
+    assert "separator" not in str(error.value)
+
+
 def test_service_and_cli(tmp_path: Path) -> None:
     occupied = tmp_path / "occupied"
     occupied.mkdir()

@@ -1193,7 +1193,7 @@ def import_dbc(
         raise ServiceError(message)
     try:
         document, notes = dbc.from_dbc(
-            source.read_text(encoding="utf-8", errors="replace"),
+            source.read_text(encoding="utf-8-sig", errors="replace"),
             options,
             node,
             skip_unsupported=skip_unsupported,

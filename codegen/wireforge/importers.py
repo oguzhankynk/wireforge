@@ -70,6 +70,7 @@ C_TYPES = {
 }
 # `#define NAME` (include guards) has two words and is skipped; longer non-integer ones are errors.
 DEFINE_WORDS = 2
+BYTE_ORDER_MARK = "\ufeff"  # some editors and spreadsheet programs write it first
 U8_LIMIT = 0xFF
 U16_LIMIT = 0xFFFF
 
@@ -208,7 +209,10 @@ def _header_row(header: Sequence[str], source: str) -> list[str]:
     names = [(cell or "").strip().lower() for cell in header]
     missing = [column for column in ("name", "field", "type") if column not in names]
     if missing:
-        raise IcdImportError([Issue(source, 1, "", f"missing columns: {', '.join(missing)}")])
+        text = f"missing columns: {', '.join(missing)}"
+        if len(header) == 1 and ";" in header[0]:
+            text += " (the separator must be a comma, not a semicolon)"
+        raise IcdImportError([Issue(source, 1, "", text)])
     unknown = [name for name in names if name and name not in COLUMNS]
     if unknown:
         raise IcdImportError([Issue(source, 1, "", f"unknown columns: {', '.join(unknown)}")])
@@ -217,7 +221,7 @@ def _header_row(header: Sequence[str], source: str) -> list[str]:
 
 def from_csv(text: str, options: Project, source: str = "icd.csv") -> dict[str, Any]:
     """Return the project document of an ICD table in CSV form."""
-    reader = csv.reader(io.StringIO(text))
+    reader = csv.reader(io.StringIO(text.removeprefix(BYTE_ORDER_MARK)))
     header = _header_row(next(reader, []), source)
     builder = _Builder(source)
     _table((dict(zip(header, row, strict=False)) for row in reader), builder)
@@ -635,7 +639,7 @@ def from_c_header(
     `messages` every struct that no other struct uses becomes a message. A header from which
     nothing is imported is an error.
     """
-    clean = _blank_comments(text)
+    clean = _blank_comments(text.removeprefix(BYTE_ORDER_MARK))
     builder = _Builder(source)
     _defines(clean, builder)
     structs = _blocks(clean, builder)
