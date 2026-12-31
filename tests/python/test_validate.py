@@ -19,7 +19,7 @@ CASES = YAML(typ="safe").load((HERE / "semantic_cases.yaml").read_text(encoding=
 NODES_PATCH = YAML(typ="safe").load(
     (HERE / "semantic_nodes_patch.yaml").read_text(encoding="utf-8")
 )
-RULES = [f"SR-{number}" for number in range(1, 29)]
+RULES = [f"SR-{number}" for number in range(1, 30)]
 
 
 def _apply(document: dict[str, Any], operation: dict[str, Any]) -> None:

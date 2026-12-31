@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from wireforge.model import Field, Interface, Project, Struct, Vector
     from wireforge.test_cases import (
         EncodeCase,
+        FrameRoom,
         InterfaceCases,
         MessageCases,
         ProfileCases,
@@ -73,6 +74,18 @@ def has_user_type(project: Project, fields: tuple[Field, ...]) -> bool:
         if inner is not None and has_user_type(project, inner.fields):
             return True
     return False
+
+
+def header_assignments(
+    project: Project, interface: Interface, values: dict[str, Any], target: str
+) -> list[str]:
+    """Return the assignments of the header fields the sender has to set (SR-29)."""
+    names = Names(project)
+    return [
+        f"{target}.{item.name} = {names.literal(item, values[item.name])};"
+        for item in interface.header or ()
+        if item.name in values
+    ]
 
 
 def _identifier(text: str) -> str:
@@ -659,6 +672,7 @@ def _golden_test(
     ns = f"model::{interface.name}"
     way = message_way(project, interface.name, message.name)
     sends = way != "receive"
+    opaque_values = assignments.struct(message, vector["value"], "opaque") if opaque else []
     opaque_lines = (
         [
             (
@@ -667,14 +681,16 @@ def _golden_test(
             ),
             *(
                 [
-                    # The opaque field's own bytes can't be predicted, but a default-constructed
-                    # value must still encode successfully: exercises the encode_frame() success
-                    # path.
-                    f"std::array<std::uint8_t, {ns}::kMaxFrameSize> default_buffer{{}};",
-                    "std::size_t default_size = 0U;",
+                    # The opaque field's own bytes can't be predicted, but a value with every
+                    # other field set must still encode successfully: exercises the
+                    # encode_frame() success path.
+                    f"std::array<std::uint8_t, {ns}::kMaxFrameSize> opaque_buffer{{}};",
+                    "std::size_t opaque_size = 0U;",
+                    f"{'' if opaque_values else 'const '}model::{message.name} opaque{{}};",
+                    *opaque_values,
                     (
-                        f"EXPECT_EQ({ns}::encode_frame(model::{message.name}{{}}, "
-                        f"{SPAN}(default_buffer), default_size), {STATUS}Ok);"
+                        f"EXPECT_EQ({ns}::encode_frame(opaque, "
+                        f"{SPAN}(opaque_buffer), opaque_size), {STATUS}Ok);"
                     ),
                 ]
                 if sends
@@ -684,9 +700,7 @@ def _golden_test(
         if opaque
         else None
     )
-    for text in _golden_checks(
-        interface, encoding, len(frame) - len(payload), opaque_lines=opaque_lines, way=way
-    ):
+    for text in _golden_checks(project, vector, encoding, opaque_lines):
         out.line(text)
     out.dedent()
     out.line("}")
@@ -694,13 +708,12 @@ def _golden_test(
 
 
 def _golden_checks(
-    interface: Interface,
-    encoding: str,
-    overhead: int,
-    *,
-    opaque_lines: list[str] | None,
-    way: str,
+    project: Project, vector: dict[str, Any], encoding: str, opaque_lines: list[str] | None
 ) -> list[str]:
+    interface = project.interfaces[vector["interface"]]
+    overhead = (len(vector["frame"]) - len(vector["payload"])) // 2  # hex digits
+    sent = header_assignments(project, interface, vector.get("header", {}), "sent")
+    way = message_way(project, interface.name, vector["message"])
     sends, receives = way != "receive", way != "send"
     mutable = header_is_written(interface.header or ())
     ns = f"model::{interface.name}"
@@ -720,7 +733,11 @@ def _golden_checks(
                 [
                     f"std::array<std::uint8_t, {ns}::kMaxFrameSize> buffer{{}};",
                     "std::size_t size = 0U;",
-                    f"ASSERT_EQ({ns}::encode_frame(expected, {SPAN}(buffer), size),",
+                    *([f"{ns}::Header sent{{}};", *sent] if sent else []),
+                    (
+                        f"ASSERT_EQ({ns}::encode_frame(expected, {SPAN}(buffer), size"
+                        f"{', sent' if sent else ''}),"
+                    ),
                     f"          {STATUS}Ok);",
                     f"EXPECT_TRUE({SUPPORT}same_bytes({CSPAN}(buffer.data(), size),",
                     "                                golden_frame));",
@@ -1249,11 +1266,11 @@ class _InterfaceTests:
                 self.points.require(kind, profile, name, message)
             if needs_frame_check(interface):
                 self.points.require("receiver_check", profile, name, message)
-        for index, size, _ in cases.defaults:
-            if size > 0:
-                self.points.require("frame_room", profile, name, interface.messages[index].name)
-                if interface.trim_trailing_zeros:
-                    self.points.require("trim", profile, name, interface.messages[index].name)
+        for case in cases.rooms:
+            message = interface.messages[case.index].name
+            self.points.require("frame_room", profile, name, message)
+            if interface.trim_trailing_zeros:
+                self.points.require("trim", profile, name, message)
         for index, _ in cases.raw_errors:
             message = interface.messages[index].name
             if message in messages:
@@ -1682,50 +1699,58 @@ class _InterfaceTests:
     def trims(self, cases: InterfaceCases, suite: str) -> None:
         """Check that the frame of every default message has the size of its trimmed payload."""
         interface = cases.interface
-        sized = [item for item in cases.defaults if item[1] > 0]
-        if not interface.trim_trailing_zeros or not sized:
+        if not interface.trim_trailing_zeros or not cases.rooms:
             return
         ns = f"model::{interface.name}"
         lines = [
             f"std::array<std::uint8_t, {ns}::kMaxFrameSize> buffer{{}};",
             "std::size_t size = 0U;",
         ]
-        for index, frame_size, _ in sized:
-            message = interface.messages[index].name
+        for case in cases.rooms:
+            message = interface.messages[case.index].name
+            subject, values = self.room_value(message, case)
             self.exercise("trim", cases, message)
             span = f"{SPAN}(buffer.data(), buffer.size())"
-            call = f"{ns}::encode_frame(model::{message}{{}}, {span}, size)"
+            call = f"{ns}::encode_frame({subject}, {span}, size)"
             lines += [
+                *values,
                 f"ASSERT_EQ({call},",
                 f"          {STATUS}Ok);",
-                f"EXPECT_EQ(size, {frame_size}U);",
+                f"EXPECT_EQ(size, {case.size}U);",
             ]
         name = "TrimsTrailingZeros"
         _test(self.out, suite, name, lines, self.requirements(cases, name))
 
+    def room_value(self, message: str, case: FrameRoom) -> tuple[str, list[str]]:
+        """Return the expression of the value of a case and the statements that build it."""
+        if case.value is None:
+            return f"model::{message}{{}}", []
+        struct = self.project.messages[message]
+        name = f"value_{message}"
+        values = _Assignments(self.project).struct(struct, case.value, name)
+        return name, [f"model::{message} {name}{{}};", *values]
+
     def too_small(self, cases: InterfaceCases, suite: str) -> None:
         interface = cases.interface
-        sized = [item for item in cases.defaults if item[1] > 0]
-        if not sized:
+        if not cases.rooms:
             return
-        for index, _, _ in sized:
-            self.exercise("frame_room", cases, interface.messages[index].name)
+        for case in cases.rooms:
+            self.exercise("frame_room", cases, interface.messages[case.index].name)
         ns = f"model::{interface.name}"
         # Every message has its own instance of the frame writer, so every message is tried.
         lines = [
-            f"std::array<std::uint8_t, {max(item[2] for item in sized)}U> buffer{{}};",
+            f"std::array<std::uint8_t, {max(case.overhead for case in cases.rooms)}U> buffer{{}};",
             "std::size_t size = 1U;",
         ]
-        for index, frame_size, overhead in sized:
-            message = interface.messages[index].name
+        for case in cases.rooms:
+            message = interface.messages[case.index].name
+            subject, values = self.room_value(message, case)
+            lines += values
             rooms = [0]
-            if 0 < overhead < frame_size:
-                rooms.append(overhead)  # room for header and trailer, none for the payload
+            if 0 < case.overhead < case.size:
+                rooms.append(case.overhead)  # room for header and trailer, none for the payload
             for room in rooms:
-                call = (
-                    f"{ns}::encode_frame(model::{message}{{}}, "
-                    f"{SPAN}(buffer.data(), {room}U), size)"
-                )
+                call = f"{ns}::encode_frame({subject}, {SPAN}(buffer.data(), {room}U), size)"
                 lines += [
                     f"EXPECT_EQ({call},",
                     f"          {STATUS}BufferTooSmall);",
@@ -2405,11 +2430,13 @@ class _SelfTest:
                 out.line(statement)
             lines.append(f'round_trip(checks, "{label}", expected, Bytes(kPayload), {encoding});')
             if way != "receive":
+                sent = header_assignments(project, interface, vector.get("header", {}), "sent")
                 lines += [
                     f"std::array<std::uint8_t, {ns}::kMaxFrameSize> buffer{{}};",
                     "std::size_t size = 0U;",
+                    *([f"{ns}::Header sent{{}};", *sent] if sent else []),
                     f"const Status framed = {ns}::encode_frame(",
-                    "    expected, Span<std::uint8_t>(buffer), size);",
+                    f"    expected, Span<std::uint8_t>(buffer), size{', sent' if sent else ''});",
                     "const bool same_frame = same(Bytes(buffer.data(), size), Bytes(kFrame));",
                     (
                         f'checks.expect(framed == Status::Ok && same_frame, "{label}", '

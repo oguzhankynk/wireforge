@@ -526,6 +526,8 @@ def run_tests(
                 ok=False, data={"build_dir": str(build_dir), "failed": command}, text=text
             )
     data = {"build_dir": str(build_dir), "results_dir": str(build_dir / "results")}
+    if "No tests were found" in log[-1]:
+        log.append("nothing to test: the generated test project has no tests\n")
     if build.coverage:
         log.append(f"results in {build_dir}\n")
     return Result(ok=True, data=data, text="".join(log))
@@ -1159,6 +1161,11 @@ def _document_text(document: dict[str, Any]) -> str:
     return fmt.dump(node)
 
 
+def _import_text(checked: Result, done: str) -> str:
+    """Return the issues of the imported project, and `done` unless one of them is an error."""
+    return _issues_text(checked.issues) + (done if checked.ok else "")
+
+
 def import_icd(
     source: Path,
     destination: Path,
@@ -1192,7 +1199,7 @@ def import_icd(
     checked = validate(destination)
     checked.data["project"] = str(root)
     checked.data["notes"] = notes
-    summary = _issues_text(checked.issues) or f"imported {source.name} into {root}\n"
+    summary = _import_text(checked, f"imported {source.name} into {root}\n")
     checked.text = summary + "".join(f"note: {note}\n" for note in notes)
     return checked
 
@@ -1225,7 +1232,7 @@ def import_dbc(
     checked = validate(destination)
     checked.data["project"] = str(root)
     checked.data["notes"] = notes
-    summary = _issues_text(checked.issues) or f"imported {source.name} into {root}\n"
+    summary = _import_text(checked, f"imported {source.name} into {root}\n")
     checked.text = summary + "".join(f"note: {note}\n" for note in notes)
     return checked
 
@@ -1259,7 +1266,7 @@ def import_mavlink(
     checked.data["notes"] = notes
     count = len(document["messages"])
     done = f"imported {count} messages of {source.name} into {root}\n"
-    summary = _issues_text(checked.issues) or done
+    summary = _import_text(checked, done)
     checked.text = summary + "".join(f"note: {note}\n" for note in notes)
     return checked
 

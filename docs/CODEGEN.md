@@ -320,6 +320,8 @@ model a user can write:
   `random-models-nightly` runs 1000 more each night. A failure is a defect of the generator: fix it, reduce the
   model and add it to `tests/models/`.
 - `SR-23`: an enum field without a default needs a member with the value 0, because `init()` starts it at zero.
+- `SR-29` (warning): a field without a default starts at 0; when that is outside its range, `serialize()` and
+  `validate()` of a new value return `OutOfRange` until the field is set.
 - `SR-24`: `scale` and `offset` are allowed on plain integer and floating-point fields only.
 
 A fourth check is made while the tests are written (`wireforge.coverage_points`): the model decides which points the

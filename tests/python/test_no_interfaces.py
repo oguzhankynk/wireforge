@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from wireforge import generate, test_project
+from wireforge import generate, service, test_project
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -88,3 +88,19 @@ def test_the_helpers_of_the_c_tests_compile(tmp_path: Path, compiler: str) -> No
     # the model is built with the other models (quality/run_generated_tests_c.sh).
     support = (tests / "test_support.hpp").read_text(encoding="utf-8")
     assert '#include "wireforge/c/link.h"' in support
+
+
+@pytest.mark.skipif(not shutil.which("cmake"), reason="run_tests needs cmake")
+def test_a_project_without_tests_is_said_to_have_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def run(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+        del cwd
+        text = "No tests were found!!!\n" if "--test-dir" in command else ""
+        return subprocess.CompletedProcess(command, 0, "", text)
+
+    monkeypatch.setattr(service, "_run", run)
+    model = _write(tmp_path / "types", ONLY_TYPES)
+    result = service.run_tests(model, tmp_path / "out", test_project.TestOptions(language="c"))
+    assert result.ok, result.text
+    assert result.text.endswith("nothing to test: the generated test project has no tests\n")

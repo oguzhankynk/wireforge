@@ -1,0 +1,68 @@
+# Fields that start outside their range (SR-29): the project is valid with warnings, a new message
+# does not encode before the application sets them, and the tests set values inside the ranges.
+schema_version: 1
+project: start_values
+version: "0.1.0"
+namespace: models::start_values
+defaults: { endian: little }
+
+checksums:
+  crc: { algo: crc, width: 8, poly: 0x07 }
+
+types:
+  Channel:
+    fields:
+      - { name: number, type: u8, min: 1, max: 16 }
+      - { name: gain, type: f32, min: 0.5, max: 2.0 }
+
+messages:
+  Settings:
+    id: 1
+    fields:
+      - { name: node, type: u8, min: 1, max: 32 }
+      - { name: offset, type: i16, min: -90, max: -10 }
+      - { name: pressure, type: f64, min: 5000.0 }
+      - { name: level, type: u8, bits: 4, min: 2 }
+      - { name: spare, type: u8, bits: 4, min: 1, reserved: true }
+      - { name: limits, type: u8, min: 10, occurs: { max: 3 }, default: [20] }
+      - { name: channel, type: Channel }
+  Samples:
+    id: 2
+    fields:
+      - { name: count, type: u8, min: 1 }
+      - { name: samples, type: u16, min: 7, occurs: { max: 4, count: count } }
+      - { name: channels, type: Channel, occurs: { min: 1, max: 2, fill: true } }
+  Ready:
+    id: 3
+    fields:
+      - { name: node, type: u8, min: 1, max: 32, default: 1 }
+  # The first error in field order: the range of the field before the count or the array.
+  FieldFirst:
+    id: 4
+    fields:
+      - { name: node, type: u8, min: 1 }
+      - { name: count, type: u8 }
+      - { name: samples, type: u16, occurs: { min: 1, max: 4, count: count } }
+  # serialize() checks the count before node, validate() with the array.
+  CountFirst:
+    id: 5
+    fields:
+      - { name: count, type: u8 }
+      - { name: node, type: u8, min: 1 }
+      - { name: samples, type: u16, occurs: { min: 1, max: 4, count: count } }
+
+interfaces:
+  link:
+    version: "1.0.0"
+    direction: both
+    header:
+      fields:
+        - { name: sync, type: u16, const: 0x55AA, role: sync }
+        - { name: length, type: u8, role: payload_length }
+        - { name: id, type: u8, role: message_id }
+        - { name: spare, type: u8, min: 2, reserved: true }
+    trailer:
+      fields:
+        - { name: check, type: u8, checksum: { use: crc, covers: { scope: payload } } }
+    framing: { kind: sync_length, max_frame_size: 64, resync: true }
+    messages: [Settings, Samples, Ready, FieldFirst, CountFirst]

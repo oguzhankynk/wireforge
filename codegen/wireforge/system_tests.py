@@ -244,7 +244,7 @@ class _Source:
             self.out.indent()
             _bytes(self.out, "kPayload", payload)
             _bytes(self.out, "kFrame", frame)
-            for text in self.send(sender, interface, message.name):
+            for text in self.send(sender, vector):
                 self.out.line(text)
             for text in self.receive(receiver, interface):
                 self.out.line(text)
@@ -252,7 +252,10 @@ class _Source:
             self.out.line("}")
             self.out.line()
 
-    def send(self, unit: str, interface: str, message: str) -> list[str]:
+    def send(self, unit: str, vector: dict[str, Any]) -> list[str]:
+        interface, message = vector["interface"], vector["message"]
+        values = vector.get("header", {})
+        fields = self.project.interfaces[interface]
         view = self.views[unit]
         if self.languages[unit] == "c":
             names = CNames(view)
@@ -270,6 +273,10 @@ class _Source:
                 ),
                 f"    {ip}_header header{{}};",
                 f"    {ip}_header_init(&header);",
+                *(
+                    f"    {text}"
+                    for text in c_tests.Assignments(view).header(fields, values, "header")
+                ),
                 (
                     f"    ASSERT_EQ({ip}_encode_{message}(&value, &header, buffer.data(), "
                     f"buffer.size(), &size), {C_OK});"
@@ -278,6 +285,7 @@ class _Source:
                 "EXPECT_TRUE(same_bytes(buffer.data(), size, kFrame.data(), kFrame.size()));",
             ]
         ns = f"::{view.namespace}"
+        header = cpp_tests.header_assignments(view, fields, values, "header")
         return [
             f"std::array<std::uint8_t, {ns}::{interface}::kMaxFrameSize> buffer{{}};",
             "std::size_t size = 0U;",
@@ -287,9 +295,12 @@ class _Source:
                 "    ASSERT_EQ(deserialize(wireforge::Span<const std::uint8_t>(kPayload), value, "
                 f"{ns}::{interface}::k{message}Encoding), {OK});"
             ),
+            *([f"    {ns}::{interface}::Header header{{}};"] if header else []),
+            *(f"    {text}" for text in header),
             (
                 f"    ASSERT_EQ({ns}::{interface}::encode_frame(value, "
-                f"wireforge::Span<std::uint8_t>(buffer), size), {OK});"
+                f"wireforge::Span<std::uint8_t>(buffer), size{', header' if header else ''}), "
+                f"{OK});"
             ),
             "}",
             "EXPECT_TRUE(same_bytes(buffer.data(), size, kFrame.data(), kFrame.size()));",
