@@ -48,8 +48,8 @@ A struct or named enum in another form is reported too: a macro in the definitio
 A header without a struct gives a project with its enums and defines, and a note that it has no messages (`notes` in the
 `--json` output). A header from which nothing is imported is an error.
 
-The importers write the definition only; byte order, interfaces, framing and checksums are added afterwards in the
-editor, the CLI (`wireforge set/upsert`) or by hand.
+`import-icd` writes the definition only; interfaces, framing and checksums, and the byte order unless it is given with
+`--endian`, are added afterwards in the editor, the CLI (`wireforge set/upsert`) or by hand.
 
 ## CAN databases (DBC)
 `wireforge import-dbc <file.dbc> <directory> --name <project> [--namespace NS] [--version V] [--node NODE]
