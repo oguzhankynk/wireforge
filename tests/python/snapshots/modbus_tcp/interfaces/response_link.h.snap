@@ -78,7 +78,12 @@ wf_status modbus_tcp_response_link_ReadHoldingRegistersResponse_default_raw(cons
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status modbus_tcp_response_link_dispatch_frame(const modbus_tcp_response_link_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: MB-TCP-001, MB-TCP-003; LLR-response_link.header.protocolId.CONST,
+ * LLR-response_link.FRAME_ENCODE, LLR-response_link.FRAME_LENGTH, LLR-response_link.FRAME_RESYNC,
+ * LLR-response_link.FRAME_MAX, LLR-response_link.DISPATCH, LLR-response_link.RAW
+ */
 typedef struct modbus_tcp_response_link_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[modbus_tcp_response_link_RX_BUFFER_BYTES]; /**< Received bytes. */

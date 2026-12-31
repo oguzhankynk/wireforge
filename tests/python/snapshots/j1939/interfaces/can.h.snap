@@ -111,7 +111,12 @@ wf_status vehicle_j1939_can_Et1_default_raw(const vehicle_j1939_can_handler *han
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status vehicle_j1939_can_dispatch_frame(const vehicle_j1939_can_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: J1939-001, J1939-002; LLR-can.header.control.DEFAULT,
+ * LLR-can.header.sourceAddress.DEFAULT, LLR-can.FRAME_ENCODE, LLR-can.FRAME_LENGTH,
+ * LLR-can.FRAME_RESYNC, LLR-can.FRAME_MAX, LLR-can.DISPATCH, LLR-can.DISPATCH_UNKNOWN, LLR-can.RAW
+ */
 typedef struct vehicle_j1939_can_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[vehicle_j1939_can_RX_BUFFER_BYTES]; /**< Received bytes. */

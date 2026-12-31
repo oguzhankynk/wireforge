@@ -163,9 +163,9 @@ The generated C++ carries its origin. This is from `model.hpp`, shortened at `..
 struct NavSolution {
 ```
 
-The generated C99 code does not have these comments. In version 0.5.1 the traceability document gives C++ file and line
-numbers only, so for C99 you make the link from requirement to code yourself. The generated tests record the
-low-level requirement ids for both languages.
+The generated C99 code has the same comments. The traceability document gives the C++ file and line numbers;
+`wireforge docs --language c` gives those of the C99 code. The generated tests record the low-level requirement ids for
+both languages.
 
 **The same-source risk applies here too.** The code and most generated tests come from the same model. To see it, copy
 the example to `wrong`, and in `interfaces/our_to_nodeA.yaml` change `endian: big` to `endian: little`. The example has

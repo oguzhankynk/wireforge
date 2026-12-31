@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +30,17 @@ from wireforge import (
 from wireforge.c_interface import render_interfaces
 from wireforge.c_model import CModel
 from wireforge.c_names import CGenerationError
-from wireforge.cpp import Names, Writer, guard, plain_count, string_literal, type_order, wire_only
+from wireforge.cpp import (
+    Names,
+    Writer,
+    guard,
+    one_line,
+    plain_count,
+    source_text,
+    string_literal,
+    type_order,
+    wire_only,
+)
 from wireforge.cpp_codec import CodecWriter, checksum_type
 from wireforge.cpp_interface import InterfaceError, InterfaceHeader
 from wireforge.issues import Issue
@@ -43,7 +52,6 @@ from wireforge.model import (
     Field,
     Project,
     Scalar,
-    Source,
     Struct,
     UserConstant,
 )
@@ -97,19 +105,12 @@ class Banner:
         ]
 
 
-def source_text(project: Project, source: Source) -> str:
-    """Return `file:line` of a model element, relative to the project directory."""
-    root = Path(project.source.file).parent
-    relative = Path(os.path.relpath(source.file, root)).as_posix()
-    return f"{relative}:{source.line}" if source.line is not None else relative
-
-
 def _namespace(project: Project) -> str:
     return project.namespace or project.name
 
 
 def _description(text: str | None, fallback: str) -> str:
-    return " ".join((text or fallback).split())
+    return one_line(text or fallback)
 
 
 class _ModelHeader:
@@ -329,7 +330,7 @@ class _ModelHeader:
         names = self.names
         doc = _description(item.description, item.name)
         if item.units:
-            doc += f" [{item.units}]"
+            doc += f" [{one_line(item.units)}]"
         doc += f" ({source_text(self.project, item.source)})"
         return f"{names.member_type(item)} {item.name}{self.initializer(item)}; ///< {doc}"
 
@@ -638,14 +639,14 @@ def render(
         project = nodes.node_view(project, node)
     else:
         banner = Banner(project.name, project.version, content_hash)
+    notes = requirement_notes(project)
     if language == "c":
-        model = CModel(project, banner)
+        model = CModel(project, banner, notes)
         files = {
             f"{project.name}/model.h": model.render_header(),
             f"{project.name}/model.c": CModel(project, banner).render_source(),
         }
         return files | render_interfaces(project, banner, model)
-    notes = requirement_notes(project)
     files = {
         f"{project.name}/user_prelude.hpp": _user_prelude(project, banner),
         f"{project.name}/model.hpp": _ModelHeader(project, banner, notes).render(),

@@ -19,9 +19,9 @@ equivalent.
 | `wireforge compat <old> <new> [--interface I] [--node UNIT]` | interface compatibility and version bump check (a removed interface and messages outside every interface are checked against the project version); a failure names the lowest version that passes and the file to change; with `--node` only the unit's interfaces and a first line `affects UNIT: yes\|no`; in a project with units the report ends with `affected nodes: ...` |
 | `wireforge reqs-import <project> <file> --baseline B` | take a baseline of high-level requirements (ReqIF or CSV) as `requirements/hlr_snapshot.yaml` |
 | `wireforge reqs-lock <project>`, `reqs-rename-key`, `reqs-list` | number the low-level requirements in `llr_ids.lock`, keep a number across a rename, list them (docs/DO178C.md) |
-| `wireforge docs <project> -o <dir> [--strict] [--results <build>] [--export reqif,csv] [--source-url T] [--since REV] [--rule-findings FILE]` | requirements, design, test and traceability documents (docs/LIFECYCLE.md) |
-| `wireforge trace <project> [--format markdown\|csv] [-o file] [--node UNIT]` | requirements, model elements, generated code and tests (docs/SAFETY.md) |
-| `wireforge test <project> -o <dir> [--language cpp\|c] [--node UNIT \| --system] [--coverage] [--coverage-runtime] [--generator Ninja]` | generate, build and run the generated tests; the coverage build writes `results/` for `docs --results` |
+| `wireforge docs <project> -o <dir> [--strict] [--results <build>] [--export reqif,csv] [--source-url T] [--since REV] [--rule-findings FILE] [--language cpp\|c] [--node UNIT]` | requirements, design, test and traceability documents (docs/LIFECYCLE.md) |
+| `wireforge trace <project> [--format markdown\|csv] [-o file] [--language cpp\|c] [--node UNIT]` | requirements, model elements, generated code and tests (docs/SAFETY.md) |
+| `wireforge test <project> -o <dir> [--language cpp\|c] [--node UNIT \| --system] [--coverage] [--coverage-runtime] [--generator Ninja]` | generate, build and run the generated tests; the coverage build of the C++ tests writes `results/` for `docs --results` |
 | `wireforge export <project> -o bundle.yaml` / `wireforge import <bundle> <dir>` | single-file bundles |
 | `wireforge get <project> <pointer>` | value at a JSON pointer, e.g. `/messages/NavSolution/fields/2` |
 | `wireforge set <project> <pointer> <value> [--dry-run] [--strict]` | set a value (`-` as last index appends) |
@@ -35,6 +35,10 @@ the messages it sends or receives, its documents (`docs --node` adds `unit_icd.m
 units gets `system_icd.md`). `wireforge test --system` builds and runs the system test (docs/CODEGEN.md). In CMake,
 `wireforge_generate(<target> PROJECT <dir> NODE <unit>)` takes the code and the language of one unit; a project with
 `nodes` needs `NODE`.
+
+`--language` says for which language code is generated, or which generated code `trace` and `docs` refer to (default
+`cpp`). The `language` of a unit wins over it. A project with `nodes` has no code of its own, so `trace` and `docs` with
+`--language c` need `--node` there (an error otherwise).
 
 Values are YAML flow syntax (`85`, `deg`, `'{ name: age, type: u8 }'`) or a YAML file (`--file`). `--json` prints
 `{"ok", "issues", "data", "text"}`. Exit codes: `0` success, `1` the project or check failed (validation errors,

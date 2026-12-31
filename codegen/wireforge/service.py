@@ -147,6 +147,21 @@ def _unit_hash(project: Project, content_hash: str, node: str | None) -> str:
     return content_hash if node is None else nodes.node_hash(project, node)
 
 
+def _code_language(project: Project, node: str | None, language: str) -> str:
+    """Return the language of the code a report describes, chosen as `generate` chooses it.
+
+    The unit's own `language` wins over `language`. The code of a project with `nodes` is that of
+    its units, so C files can only be named for one unit.
+    """
+    if node is not None:
+        return project.nodes[node].language or language
+    if language == "c" and project.nodes:
+        units = ", ".join(project.nodes)
+        message = f"the project has nodes: name a unit with --node for the C code ({units})"
+        raise ServiceError(message)
+    return language
+
+
 # --- init ---------------------------------------------------------------------------------------
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -1274,22 +1289,30 @@ def import_mavlink(
 # --- traceability -------------------------------------------------------------------------------
 
 
-def trace_report(location: Path, export: str = "markdown", node: str | None = None) -> Result:
+def trace_report(
+    location: Path, export: str = "markdown", node: str | None = None, language: str = "cpp"
+) -> Result:
     """Trace every model element to its source line, generated symbol and tests.
 
-    With `node` the trace is that of the unit's view.
+    With `node` the trace is that of the unit's view. `language` (`cpp` or `c`) is that of the
+    generated code; the unit's own `language` wins, as for `generate_code`.
     """
     project, issues = _load_valid(location)
     if project is None:
         return Result(ok=False, issues=issues, text=_issues_text(issues))
     content_hash = bundle.build_bundle(location)["bundle"]["content_hash"]
     content_hash = _unit_hash(project, content_hash, node)
+    language = _code_language(project, node, language)
     project = _unit(project, node)
-    traced = trace.report(project, content_hash, load_plugins(find_plugins(location)))
+    plugins = load_plugins(find_plugins(location))
+    try:
+        traced = trace.report(project, content_hash, plugins, language)
+    except CGenerationError as error:
+        return Result(ok=False, issues=issues, text=f"{error}\n")
     if export == "csv":
         text = trace.to_csv(traced.rows)
     else:
-        text = trace.to_markdown(traced.rows, project, content_hash, traced.llrs)
+        text = trace.to_markdown(traced.rows, project, content_hash, traced.llrs, language)
     data = {
         "content_hash": content_hash,
         "rows": [asdict(row) for row in traced.rows],
@@ -1311,7 +1334,8 @@ class DocsOptions:
 
     `export` lists extra formats (`reqif` writes `llr.reqifz`; the CSV files are always written).
     `source_url` is a permalink template with `{commit}`, `{path}` and `{line}`; it needs a clean
-    working copy unless `allow_dirty` is set.
+    working copy unless `allow_dirty` is set. `language` (`cpp` or `c`) is that of the generated
+    code the documents describe; the own `language` of a unit (`node`) wins.
     """
 
     export: tuple[str, ...] = ()
@@ -1320,6 +1344,7 @@ class DocsOptions:
     since: str | None = None
     rule_findings: tuple[Path, ...] = ()
     node: str | None = None
+    language: str = "cpp"
 
 
 def _baseline(
@@ -1340,6 +1365,8 @@ def _baseline(
     if lock.exists():
         rows.append(("Requirement numbers", f"{lock.name} sha256 {_sha256(lock)[:16]}"))
     rows.append(("WireForge", versioning.TOOL_VERSION))
+    if context.language == "c":
+        rows.append(("Generated code", "C99"))
     rows.append(("Runtime", runtime_reqs.version(resources.runtime_include())))
     if context.results is not None:
         chain = context.results.toolchain
@@ -1387,7 +1414,15 @@ def _lifecycle(
     if options.node is not None and options.since:
         message = "--since compares the whole project; leave out --node"
         raise ServiceError(message)
-    context = lifecycle.context(project, content_hash, load_plugins(find_plugins(location)))
+    language = _code_language(whole, options.node, options.language)
+    if language == "c" and results_dir is not None:
+        message = "the results of a test run can only be read for C++ code, not for C"
+        raise ServiceError(message)
+    plugins = load_plugins(find_plugins(location))
+    try:
+        context = lifecycle.context(project, content_hash, plugins, language)
+    except CGenerationError as error:
+        return Result(ok=False, issues=issues, text=f"{error}\n"), {}, None
     directory = _directory(location)
     try:
         context = dataclasses.replace(
@@ -1396,7 +1431,7 @@ def _lifecycle(
             deviations=tuple(test_results.load_deviations(directory)),
         )
         if options.rule_findings:
-            inside, outside = rule_checkers.load(list(options.rule_findings))
+            inside, outside = rule_checkers.load(list(options.rule_findings), language)
             context = dataclasses.replace(
                 context,
                 rule_findings=tuple(inside),
@@ -1467,14 +1502,20 @@ def _impact(
 ) -> list[str]:
     """Write impact.md and impact.csv: what changed since the revision."""
     plugins = load_plugins(find_plugins(location))
-    new = impact.side(context.project, context.content_hash, plugins)
+    language = context.language
+    new = impact.side(context.project, context.content_hash, plugins, language)
     with _checkout_revision(location, revision) as old_directory:
         old_project, issues = _load_valid(old_directory)
         if old_project is None:
             message = f"the project at {revision} is not valid:\n{_issues_text(issues)}"
             raise ServiceError(message)
         old_hash = bundle.build_bundle(old_directory)["bundle"]["content_hash"]
-        old = impact.side(old_project, old_hash, load_plugins(find_plugins(old_directory)))
+        old_plugins = load_plugins(find_plugins(old_directory))
+        try:
+            old = impact.side(old_project, old_hash, old_plugins, language)
+        except CGenerationError as error:
+            message = f"no C code of the project at {revision}: {error}"
+            raise ServiceError(message) from error
         compared = compatibility(old_directory, _directory(location))
     report = impact.compare(
         old, new, labels=(revision, "working copy"), compatibility=compared.text
@@ -1523,10 +1564,12 @@ def runtime_docs(output: Path, *, strict: bool = False, results: Path | None = N
 
 
 def lifecycle_archive(
-    location: Path, *, strict: bool = False, node: str | None = None
+    location: Path, *, strict: bool = False, node: str | None = None, language: str = "cpp"
 ) -> tuple[Result, bytes]:
     """Return the documents of a project (or of one unit) as a zip; empty when it is invalid."""
-    result, files, _ = _lifecycle(location, strict=strict, options=DocsOptions(node=node))
+    result, files, _ = _lifecycle(
+        location, strict=strict, options=DocsOptions(node=node, language=language)
+    )
     if not files:
         return result, b""
     buffer = io.BytesIO()

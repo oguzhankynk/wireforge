@@ -78,7 +78,14 @@ wf_status demo_telemetry_sensor_to_us_SensorReading_default_raw(const demo_telem
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status demo_telemetry_sensor_to_us_dispatch_frame(const demo_telemetry_sensor_to_us_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: HLR-SNS-001, HLR-SNS-005, HLR-SNS-006; LLR-sensor_to_us.header.sync.CONST,
+ * LLR-sensor_to_us.trailer.crc.CHECKSUM, LLR-sensor_to_us.FRAME_ENCODE,
+ * LLR-sensor_to_us.FRAME_SYNC, LLR-sensor_to_us.FRAME_LENGTH, LLR-sensor_to_us.FRAME_RESYNC,
+ * LLR-sensor_to_us.FRAME_MAX, LLR-sensor_to_us.DISPATCH, LLR-sensor_to_us.DISPATCH_UNKNOWN,
+ * LLR-sensor_to_us.RAW
+ */
 typedef struct demo_telemetry_sensor_to_us_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[demo_telemetry_sensor_to_us_RX_BUFFER_BYTES]; /**< Received bytes. */

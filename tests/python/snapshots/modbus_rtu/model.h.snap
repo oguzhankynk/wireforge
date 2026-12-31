@@ -19,7 +19,10 @@ struct wf_encoder;
 struct wf_decoder;
 struct wf_encoding;
 
-/** Enumeration ExceptionCode. */
+/**
+ * Enumeration ExceptionCode.
+ * Requirements: LLR-ExceptionCode.VALUES
+ */
 typedef uint8_t modbus_rtu_ExceptionCode;
 #define modbus_rtu_ExceptionCode_illegal_function ((modbus_rtu_ExceptionCode)(1U))
 #define modbus_rtu_ExceptionCode_illegal_data_address ((modbus_rtu_ExceptionCode)(2U))
@@ -28,10 +31,17 @@ typedef uint8_t modbus_rtu_ExceptionCode;
 /** true when @p value is a member of ExceptionCode. */
 bool modbus_rtu_ExceptionCode_is_valid(modbus_rtu_ExceptionCode value);
 
-/** Message ReadHoldingRegistersRequest. */
+/**
+ * Message ReadHoldingRegistersRequest.
+ * Defined in project.yaml:61 (/messages/ReadHoldingRegistersRequest).
+ * Requirements: MB-RTU-001; LLR-ReadHoldingRegistersRequest.LAYOUT,
+ * LLR-ReadHoldingRegistersRequest.SIZE, LLR-ReadHoldingRegistersRequest.TRUNCATED,
+ * LLR-ReadHoldingRegistersRequest.TRAILING, LLR-ReadHoldingRegistersRequest.startAddress.DEFAULT,
+ * LLR-ReadHoldingRegistersRequest.quantity.DEFAULT, LLR-ReadHoldingRegistersRequest.quantity.RANGE
+ */
 typedef struct modbus_rtu_ReadHoldingRegistersRequest {
-    uint16_t startAddress; /**< startAddress */
-    uint16_t quantity; /**< quantity */
+    uint16_t startAddress; /**< startAddress (project.yaml:66) */
+    uint16_t quantity; /**< quantity (project.yaml:67) */
 } modbus_rtu_ReadHoldingRegistersRequest;
 
 /** Smallest encoded size of ReadHoldingRegistersRequest in bytes. */
@@ -42,7 +52,7 @@ typedef struct modbus_rtu_ReadHoldingRegistersRequest {
 
 /** Sets @p value to the defaults of ReadHoldingRegistersRequest. */
 void modbus_rtu_ReadHoldingRegistersRequest_init(modbus_rtu_ReadHoldingRegistersRequest *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status modbus_rtu_ReadHoldingRegistersRequest_validate(const modbus_rtu_ReadHoldingRegistersRequest *value);
 /** Appends the wire form of @p value to @p encoder. */
 void modbus_rtu_ReadHoldingRegistersRequest_encode(const modbus_rtu_ReadHoldingRegistersRequest *value, struct wf_encoder *encoder);
@@ -59,10 +69,17 @@ wf_status modbus_rtu_ReadHoldingRegistersRequest_deserialize(const uint8_t *payl
 /** The same with an explicit encoding. */
 wf_status modbus_rtu_ReadHoldingRegistersRequest_deserialize_with(const uint8_t *payload, size_t size, modbus_rtu_ReadHoldingRegistersRequest *value, const struct wf_encoding *encoding);
 
-/** Message ReadHoldingRegistersResponse. */
+/**
+ * Message ReadHoldingRegistersResponse.
+ * Defined in project.yaml:68 (/messages/ReadHoldingRegistersResponse).
+ * Requirements: MB-RTU-002; LLR-ReadHoldingRegistersResponse.LAYOUT,
+ * LLR-ReadHoldingRegistersResponse.SIZE, LLR-ReadHoldingRegistersResponse.TRUNCATED,
+ * LLR-ReadHoldingRegistersResponse.TRAILING, LLR-ReadHoldingRegistersResponse.byteCount.RANGE,
+ * LLR-ReadHoldingRegistersResponse.registers.COUNT
+ */
 typedef struct modbus_rtu_ReadHoldingRegistersResponse {
-    uint8_t byteCount; /**< byteCount */
-    uint16_t registers[125U]; size_t registers_count; /**< registers */
+    uint8_t byteCount; /**< byteCount (project.yaml:73) */
+    uint16_t registers[125U]; size_t registers_count; /**< registers (project.yaml:74) */
 } modbus_rtu_ReadHoldingRegistersResponse;
 
 /** Smallest encoded size of ReadHoldingRegistersResponse in bytes. */
@@ -73,7 +90,7 @@ typedef struct modbus_rtu_ReadHoldingRegistersResponse {
 
 /** Sets @p value to the defaults of ReadHoldingRegistersResponse. */
 void modbus_rtu_ReadHoldingRegistersResponse_init(modbus_rtu_ReadHoldingRegistersResponse *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status modbus_rtu_ReadHoldingRegistersResponse_validate(const modbus_rtu_ReadHoldingRegistersResponse *value);
 /** Appends the wire form of @p value to @p encoder. */
 void modbus_rtu_ReadHoldingRegistersResponse_encode(const modbus_rtu_ReadHoldingRegistersResponse *value, struct wf_encoder *encoder);
@@ -90,10 +107,16 @@ wf_status modbus_rtu_ReadHoldingRegistersResponse_deserialize(const uint8_t *pay
 /** The same with an explicit encoding. */
 wf_status modbus_rtu_ReadHoldingRegistersResponse_deserialize_with(const uint8_t *payload, size_t size, modbus_rtu_ReadHoldingRegistersResponse *value, const struct wf_encoding *encoding);
 
-/** Message WriteSingleRegister. */
+/**
+ * Message WriteSingleRegister.
+ * Defined in project.yaml:75 (/messages/WriteSingleRegister).
+ * Requirements: MB-RTU-003; LLR-WriteSingleRegister.LAYOUT, LLR-WriteSingleRegister.SIZE,
+ * LLR-WriteSingleRegister.TRUNCATED, LLR-WriteSingleRegister.TRAILING,
+ * LLR-WriteSingleRegister.registerAddress.DEFAULT, LLR-WriteSingleRegister.value.DEFAULT
+ */
 typedef struct modbus_rtu_WriteSingleRegister {
-    uint16_t registerAddress; /**< registerAddress */
-    uint16_t value; /**< value */
+    uint16_t registerAddress; /**< registerAddress (project.yaml:80) */
+    uint16_t value; /**< value (project.yaml:81) */
 } modbus_rtu_WriteSingleRegister;
 
 /** Smallest encoded size of WriteSingleRegister in bytes. */
@@ -104,7 +127,7 @@ typedef struct modbus_rtu_WriteSingleRegister {
 
 /** Sets @p value to the defaults of WriteSingleRegister. */
 void modbus_rtu_WriteSingleRegister_init(modbus_rtu_WriteSingleRegister *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status modbus_rtu_WriteSingleRegister_validate(const modbus_rtu_WriteSingleRegister *value);
 /** Appends the wire form of @p value to @p encoder. */
 void modbus_rtu_WriteSingleRegister_encode(const modbus_rtu_WriteSingleRegister *value, struct wf_encoder *encoder);
@@ -121,9 +144,15 @@ wf_status modbus_rtu_WriteSingleRegister_deserialize(const uint8_t *payload, siz
 /** The same with an explicit encoding. */
 wf_status modbus_rtu_WriteSingleRegister_deserialize_with(const uint8_t *payload, size_t size, modbus_rtu_WriteSingleRegister *value, const struct wf_encoding *encoding);
 
-/** Exception of function 3 (the function code with the high bit set). */
+/**
+ * Exception of function 3 (the function code with the high bit set).
+ * Defined in project.yaml:82 (/messages/ExceptionResponse).
+ * Requirements: MB-RTU-004; LLR-ExceptionResponse.LAYOUT, LLR-ExceptionResponse.SIZE,
+ * LLR-ExceptionResponse.TRUNCATED, LLR-ExceptionResponse.TRAILING,
+ * LLR-ExceptionResponse.exceptionCode.DEFAULT, LLR-ExceptionResponse.exceptionCode.ENUM
+ */
 typedef struct modbus_rtu_ExceptionResponse {
-    modbus_rtu_ExceptionCode exceptionCode; /**< exceptionCode */
+    modbus_rtu_ExceptionCode exceptionCode; /**< exceptionCode (project.yaml:88) */
 } modbus_rtu_ExceptionResponse;
 
 /** Smallest encoded size of ExceptionResponse in bytes. */
@@ -134,7 +163,7 @@ typedef struct modbus_rtu_ExceptionResponse {
 
 /** Sets @p value to the defaults of ExceptionResponse. */
 void modbus_rtu_ExceptionResponse_init(modbus_rtu_ExceptionResponse *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status modbus_rtu_ExceptionResponse_validate(const modbus_rtu_ExceptionResponse *value);
 /** Appends the wire form of @p value to @p encoder. */
 void modbus_rtu_ExceptionResponse_encode(const modbus_rtu_ExceptionResponse *value, struct wf_encoder *encoder);
@@ -151,7 +180,10 @@ wf_status modbus_rtu_ExceptionResponse_deserialize(const uint8_t *payload, size_
 /** The same with an explicit encoding. */
 wf_status modbus_rtu_ExceptionResponse_deserialize_with(const uint8_t *payload, size_t size, modbus_rtu_ExceptionResponse *value, const struct wf_encoding *encoding);
 
-/** Checksum crcModbus (crc) over [data, data + length). */
+/**
+ * Checksum crcModbus (crc) over [data, data + length).
+ * Requirements: MB-RTU-005; LLR-crcModbus.ALGORITHM
+ */
 uint64_t modbus_rtu_checksum_crcModbus(const uint8_t *data, size_t length);
 
 #endif /* MODBUS_RTU_MODEL_H */

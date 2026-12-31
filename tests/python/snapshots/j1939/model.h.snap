@@ -19,15 +19,22 @@ struct wf_encoder;
 struct wf_decoder;
 struct wf_encoding;
 
-/** Electronic engine controller 1 (PGN 61444). */
+/**
+ * Electronic engine controller 1 (PGN 61444).
+ * Defined in project.yaml:29 (/messages/Eec1).
+ * Requirements: LLR-Eec1.LAYOUT, LLR-Eec1.SIZE, LLR-Eec1.TRUNCATED, LLR-Eec1.TRAILING,
+ * LLR-Eec1.engineTorqueMode.BITS, LLR-Eec1.reserved_4.DEFAULT, LLR-Eec1.driverDemandTorque.RANGE,
+ * LLR-Eec1.actualTorque.RANGE, LLR-Eec1.engineSpeed.RANGE, LLR-Eec1.starterMode.BITS,
+ * LLR-Eec1.reserved_52.DEFAULT, LLR-Eec1.demandTorque.RANGE
+ */
 typedef struct vehicle_j1939_Eec1 {
-    uint8_t engineTorqueMode; /**< engineTorqueMode */
-    uint8_t driverDemandTorque; /**< driverDemandTorque [%] */
-    uint8_t actualTorque; /**< actualTorque [%] */
-    uint16_t engineSpeed; /**< engineSpeed [rpm] */
-    uint8_t controllingAddress; /**< controllingAddress */
-    uint8_t starterMode; /**< starterMode */
-    uint8_t demandTorque; /**< demandTorque [%] */
+    uint8_t engineTorqueMode; /**< engineTorqueMode (project.yaml:35) */
+    uint8_t driverDemandTorque; /**< driverDemandTorque [%] (project.yaml:37) */
+    uint8_t actualTorque; /**< actualTorque [%] (project.yaml:38) */
+    uint16_t engineSpeed; /**< engineSpeed [rpm] (project.yaml:39) */
+    uint8_t controllingAddress; /**< controllingAddress (project.yaml:40) */
+    uint8_t starterMode; /**< starterMode (project.yaml:41) */
+    uint8_t demandTorque; /**< demandTorque [%] (project.yaml:43) */
 } vehicle_j1939_Eec1;
 
 /** Smallest encoded size of Eec1 in bytes. */
@@ -38,7 +45,7 @@ typedef struct vehicle_j1939_Eec1 {
 
 /** Sets @p value to the defaults of Eec1. */
 void vehicle_j1939_Eec1_init(vehicle_j1939_Eec1 *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status vehicle_j1939_Eec1_validate(const vehicle_j1939_Eec1 *value);
 /** Appends the wire form of @p value to @p encoder. */
 void vehicle_j1939_Eec1_encode(const vehicle_j1939_Eec1 *value, struct wf_encoder *encoder);
@@ -67,10 +74,16 @@ wf_status vehicle_j1939_Eec1_deserialize(const uint8_t *payload, size_t size, ve
 /** The same with an explicit encoding. */
 wf_status vehicle_j1939_Eec1_deserialize_with(const uint8_t *payload, size_t size, vehicle_j1939_Eec1 *value, const struct wf_encoding *encoding);
 
-/** Cruise control and vehicle speed (PGN 65265), the parking brake switch and the wheel-based speed. */
+/**
+ * Cruise control and vehicle speed (PGN 65265), the parking brake switch and the wheel-based speed.
+ * Defined in project.yaml:44 (/messages/Ccvs).
+ * Requirements: LLR-Ccvs.LAYOUT, LLR-Ccvs.SIZE, LLR-Ccvs.TRUNCATED, LLR-Ccvs.TRAILING,
+ * LLR-Ccvs.reserved_0.DEFAULT, LLR-Ccvs.parkingBrakeSwitch.BITS, LLR-Ccvs.reserved_4.DEFAULT,
+ * LLR-Ccvs.wheelSpeed.RANGE, LLR-Ccvs.reserved_24.DEFAULT
+ */
 typedef struct vehicle_j1939_Ccvs {
-    uint8_t parkingBrakeSwitch; /**< parkingBrakeSwitch */
-    uint16_t wheelSpeed; /**< wheelSpeed [km/h] */
+    uint8_t parkingBrakeSwitch; /**< parkingBrakeSwitch (project.yaml:51) */
+    uint16_t wheelSpeed; /**< wheelSpeed [km/h] (project.yaml:53) */
 } vehicle_j1939_Ccvs;
 
 /** Smallest encoded size of Ccvs in bytes. */
@@ -81,7 +94,7 @@ typedef struct vehicle_j1939_Ccvs {
 
 /** Sets @p value to the defaults of Ccvs. */
 void vehicle_j1939_Ccvs_init(vehicle_j1939_Ccvs *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status vehicle_j1939_Ccvs_validate(const vehicle_j1939_Ccvs *value);
 /** Appends the wire form of @p value to @p encoder. */
 void vehicle_j1939_Ccvs_encode(const vehicle_j1939_Ccvs *value, struct wf_encoder *encoder);
@@ -101,11 +114,17 @@ wf_status vehicle_j1939_Ccvs_deserialize(const uint8_t *payload, size_t size, ve
 /** The same with an explicit encoding. */
 wf_status vehicle_j1939_Ccvs_deserialize_with(const uint8_t *payload, size_t size, vehicle_j1939_Ccvs *value, const struct wf_encoding *encoding);
 
-/** Engine temperature 1 (PGN 65262), the coolant, fuel and oil temperatures. */
+/**
+ * Engine temperature 1 (PGN 65262), the coolant, fuel and oil temperatures.
+ * Defined in project.yaml:55 (/messages/Et1).
+ * Requirements: LLR-Et1.LAYOUT, LLR-Et1.SIZE, LLR-Et1.TRUNCATED, LLR-Et1.TRAILING,
+ * LLR-Et1.coolantTemperature.RANGE, LLR-Et1.fuelTemperature.RANGE, LLR-Et1.oilTemperature.RANGE,
+ * LLR-Et1.reserved_32.DEFAULT
+ */
 typedef struct vehicle_j1939_Et1 {
-    uint8_t coolantTemperature; /**< coolantTemperature [degC] */
-    uint8_t fuelTemperature; /**< fuelTemperature [degC] */
-    uint16_t oilTemperature; /**< oilTemperature [degC] */
+    uint8_t coolantTemperature; /**< coolantTemperature [degC] (project.yaml:61) */
+    uint8_t fuelTemperature; /**< fuelTemperature [degC] (project.yaml:62) */
+    uint16_t oilTemperature; /**< oilTemperature [degC] (project.yaml:63) */
 } vehicle_j1939_Et1;
 
 /** Smallest encoded size of Et1 in bytes. */
@@ -116,7 +135,7 @@ typedef struct vehicle_j1939_Et1 {
 
 /** Sets @p value to the defaults of Et1. */
 void vehicle_j1939_Et1_init(vehicle_j1939_Et1 *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status vehicle_j1939_Et1_validate(const vehicle_j1939_Et1 *value);
 /** Appends the wire form of @p value to @p encoder. */
 void vehicle_j1939_Et1_encode(const vehicle_j1939_Et1 *value, struct wf_encoder *encoder);

@@ -128,7 +128,14 @@ wf_status drone_mavlink_link_CommandLong_default_raw(const drone_mavlink_link_ha
 /** Checks a complete frame, finds the handler of its message id and calls it; WF_UNKNOWN_MESSAGE_ID for an id of no message of the interface. */
 wf_status drone_mavlink_link_dispatch_frame(const drone_mavlink_link_handler *handler, const uint8_t *frame, size_t size);
 
-/** A link of this interface with its buffers: a transport, a handler, a decoder. */
+/**
+ * A link of this interface with its buffers: a transport, a handler, a decoder.
+ * Requirements: MAV1-001, MAV1-002, MAV1-003; LLR-link.header.start.CONST,
+ * LLR-link.header.systemId.DEFAULT, LLR-link.header.componentId.DEFAULT,
+ * LLR-link.trailer.checksum.CHECKSUM, LLR-link.FRAME_ENCODE, LLR-link.FRAME_SYNC,
+ * LLR-link.FRAME_LENGTH, LLR-link.FRAME_RESYNC, LLR-link.FRAME_MAX, LLR-link.DISPATCH,
+ * LLR-link.DISPATCH_UNKNOWN, LLR-link.RAW
+ */
 typedef struct drone_mavlink_link_link {
     wf_link link;                                 /**< Generic part. */
     uint8_t rx_storage[drone_mavlink_link_RX_BUFFER_BYTES]; /**< Received bytes. */

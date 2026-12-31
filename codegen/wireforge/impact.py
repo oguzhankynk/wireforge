@@ -25,6 +25,11 @@ if TYPE_CHECKING:
 TEST_HEAD = re.compile(r"^TEST\((\w+), (\w+)\) \{$", re.MULTILINE)
 PROFILE = re.compile(r"^#if defined\(WIREFORGE_PROFILE_(\w+)\)$", re.MULTILINE)
 SYMBOL = re.compile(r"^(?:struct|enum class|class|namespace) (\w+)")
+# A type, macro, object or function at the start of a line of generated C.
+C_SYMBOL = re.compile(
+    r"^(?:typedef struct (\w+) \{|#define (\w+)"
+    r"|(?:typedef |static |extern )?(?:const )?(?:struct )?\w+ \*?(\w+)(?:[(;\[]| =))"
+)
 FUNCTION = re.compile(r"(\w+)\((?:const\s+)?(?:[\w:]+<[^>]*>\s+)?([A-Za-z_][\w:]*)?")
 CSV_COLUMNS = ("area", "change", "id", "detail")
 
@@ -62,12 +67,16 @@ class ImpactReport:
 
 
 def side(
-    project: Project, content_hash: str, plugins: dict[str, ChecksumPlugin] | None = None
+    project: Project,
+    content_hash: str,
+    plugins: dict[str, ChecksumPlugin] | None = None,
+    language: str = "cpp",
 ) -> Side:
-    """Reduce a valid project to the data of the comparison."""
+    """Reduce a valid project to the data of the comparison (of its C++ or C code)."""
     items = {item.key: item for item in llr.derive(project)}
-    files = generate.render(project, content_hash)
-    return Side(project, items, files, _tests(trace.render_test_sources(project, plugins)))
+    files = generate.render(project, content_hash, language)
+    tests = _tests(trace.render_test_sources(project, plugins, language))
+    return Side(project, items, files, tests)
 
 
 def _tests(sources: dict[str, str]) -> dict[str, tuple[str, tuple[str, ...]]]:
@@ -86,7 +95,7 @@ def _tests(sources: dict[str, str]) -> dict[str, tuple[str, tuple[str, ...]]]:
     return found
 
 
-def _symbols(old: str, new: str) -> list[str]:
+def _symbols(old: str, new: str, *, c_code: bool = False) -> list[str]:
     """Name the declarations of `new` that contain a line that differs from `old`.
 
     The banner at the top of a generated file carries the model hash and changes with every
@@ -102,7 +111,7 @@ def _symbols(old: str, new: str) -> list[str]:
         for number in range(max(start, skip), max(end, start + 1)):
             if number < skip or number >= len(after):
                 continue
-            name = _enclosing(after, number)
+            name = _enclosing_c(after, number) if c_code else _enclosing(after, number)
             if name not in names:
                 names.append(name)
     return names or ["(banner only)"]
@@ -120,6 +129,14 @@ def _enclosing(lines: list[str], index: int) -> str:
     return "(file scope)"
 
 
+def _enclosing_c(lines: list[str], index: int) -> str:
+    for position in range(index, -1, -1):
+        found = C_SYMBOL.match(lines[position])
+        if found:
+            return found[found.lastindex or 0]
+    return "(file scope)"
+
+
 def compare(
     old: Side, new: Side, *, labels: tuple[str, str], compatibility: str = ""
 ) -> ImpactReport:
@@ -133,7 +150,8 @@ def compare(
         elif name not in new.files:
             changes.append(Change("code", "removed", name))
         elif old.files[name] != new.files[name]:
-            symbols = ", ".join(_symbols(old.files[name], new.files[name]))
+            c_code = name.endswith((".h", ".c"))
+            symbols = ", ".join(_symbols(old.files[name], new.files[name], c_code=c_code))
             changes.append(Change("code", "changed", name, symbols))
     changed_tests = _test_changes(old, new, changes)
     shown = {key: llr.display_id(key, new.project.llr_ids) for key in changed_keys}

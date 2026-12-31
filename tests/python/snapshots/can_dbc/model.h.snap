@@ -36,13 +36,16 @@ typedef uint8_t examples_can_dbc_BrakeStatus_BrakePressed;
 /** true when @p value is a member of BrakeStatus_BrakePressed. */
 bool examples_can_dbc_BrakeStatus_BrakePressed_is_valid(examples_can_dbc_BrakeStatus_BrakePressed value);
 
-/** Engine data broadcast by the engine control unit. Cycle time 10 ms. */
+/**
+ * Engine data broadcast by the engine control unit. Cycle time 10 ms.
+ * Defined in project.yaml:22 (/messages/EngineData).
+ */
 typedef struct examples_can_dbc_EngineData {
-    uint16_t EngineSpeed; /**< Crankshaft speed. [rpm] */
-    uint8_t CoolantTemp; /**< CoolantTemp [degC] */
-    uint16_t ThrottlePosition; /**< ThrottlePosition [%] */
-    examples_can_dbc_EngineData_EngineState EngineState; /**< State of the engine. */
-    int16_t TorqueDemand; /**< TorqueDemand [Nm] */
+    uint16_t EngineSpeed; /**< Crankshaft speed. [rpm] (project.yaml:28) */
+    uint8_t CoolantTemp; /**< CoolantTemp [degC] (project.yaml:29) */
+    uint16_t ThrottlePosition; /**< ThrottlePosition [%] (project.yaml:30) */
+    examples_can_dbc_EngineData_EngineState EngineState; /**< State of the engine. (project.yaml:31) */
+    int16_t TorqueDemand; /**< TorqueDemand [Nm] (project.yaml:33) */
 } examples_can_dbc_EngineData;
 
 /** Smallest encoded size of EngineData in bytes. */
@@ -53,7 +56,7 @@ typedef struct examples_can_dbc_EngineData {
 
 /** Sets @p value to the defaults of EngineData. */
 void examples_can_dbc_EngineData_init(examples_can_dbc_EngineData *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status examples_can_dbc_EngineData_validate(const examples_can_dbc_EngineData *value);
 /** Appends the wire form of @p value to @p encoder. */
 void examples_can_dbc_EngineData_encode(const examples_can_dbc_EngineData *value, struct wf_encoder *encoder);
@@ -82,12 +85,15 @@ wf_status examples_can_dbc_EngineData_deserialize(const uint8_t *payload, size_t
 /** The same with an explicit encoding. */
 wf_status examples_can_dbc_EngineData_deserialize_with(const uint8_t *payload, size_t size, examples_can_dbc_EngineData *value, const struct wf_encoding *encoding);
 
-/** Cycle time 20 ms. */
+/**
+ * Cycle time 20 ms.
+ * Defined in project.yaml:35 (/messages/BrakeStatus).
+ */
 typedef struct examples_can_dbc_BrakeStatus {
-    uint16_t WheelSpeedFront; /**< WheelSpeedFront [km/h] */
-    examples_can_dbc_BrakeStatus_BrakePressed BrakePressed; /**< BrakePressed */
-    uint8_t AbsActive; /**< AbsActive */
-    int8_t BrakeTorque; /**< BrakeTorque [Nm] */
+    uint16_t WheelSpeedFront; /**< WheelSpeedFront [km/h] (project.yaml:39) */
+    examples_can_dbc_BrakeStatus_BrakePressed BrakePressed; /**< BrakePressed (project.yaml:40) */
+    uint8_t AbsActive; /**< AbsActive (project.yaml:41) */
+    int8_t BrakeTorque; /**< BrakeTorque [Nm] (project.yaml:43) */
 } examples_can_dbc_BrakeStatus;
 
 /** Smallest encoded size of BrakeStatus in bytes. */
@@ -98,7 +104,7 @@ typedef struct examples_can_dbc_BrakeStatus {
 
 /** Sets @p value to the defaults of BrakeStatus. */
 void examples_can_dbc_BrakeStatus_init(examples_can_dbc_BrakeStatus *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status examples_can_dbc_BrakeStatus_validate(const examples_can_dbc_BrakeStatus *value);
 /** Appends the wire form of @p value to @p encoder. */
 void examples_can_dbc_BrakeStatus_encode(const examples_can_dbc_BrakeStatus *value, struct wf_encoder *encoder);
@@ -118,10 +124,13 @@ wf_status examples_can_dbc_BrakeStatus_deserialize(const uint8_t *payload, size_
 /** The same with an explicit encoding. */
 wf_status examples_can_dbc_BrakeStatus_deserialize_with(const uint8_t *payload, size_t size, examples_can_dbc_BrakeStatus *value, const struct wf_encoding *encoding);
 
-/** Message BatteryInfo. */
+/**
+ * Message BatteryInfo.
+ * Defined in project.yaml:44 (/messages/BatteryInfo).
+ */
 typedef struct examples_can_dbc_BatteryInfo {
-    uint32_t PackVoltage; /**< PackVoltage [V] */
-    int32_t PackCurrent; /**< PackCurrent [A] */
+    uint32_t PackVoltage; /**< PackVoltage [V] (project.yaml:49) */
+    int32_t PackCurrent; /**< PackCurrent [A] (project.yaml:50) */
 } examples_can_dbc_BatteryInfo;
 
 /** Smallest encoded size of BatteryInfo in bytes. */
@@ -132,7 +141,7 @@ typedef struct examples_can_dbc_BatteryInfo {
 
 /** Sets @p value to the defaults of BatteryInfo. */
 void examples_can_dbc_BatteryInfo_init(examples_can_dbc_BatteryInfo *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status examples_can_dbc_BatteryInfo_validate(const examples_can_dbc_BatteryInfo *value);
 /** Appends the wire form of @p value to @p encoder. */
 void examples_can_dbc_BatteryInfo_encode(const examples_can_dbc_BatteryInfo *value, struct wf_encoder *encoder);
@@ -152,9 +161,12 @@ wf_status examples_can_dbc_BatteryInfo_deserialize(const uint8_t *payload, size_
 /** The same with an explicit encoding. */
 wf_status examples_can_dbc_BatteryInfo_deserialize_with(const uint8_t *payload, size_t size, examples_can_dbc_BatteryInfo *value, const struct wf_encoding *encoding);
 
-/** Message Odometer. */
+/**
+ * Message Odometer.
+ * Defined in project.yaml:51 (/messages/Odometer).
+ */
 typedef struct examples_can_dbc_Odometer {
-    uint64_t Distance; /**< Distance [m] */
+    uint64_t Distance; /**< Distance [m] (project.yaml:56) */
 } examples_can_dbc_Odometer;
 
 /** Smallest encoded size of Odometer in bytes. */
@@ -165,7 +177,7 @@ typedef struct examples_can_dbc_Odometer {
 
 /** Sets @p value to the defaults of Odometer. */
 void examples_can_dbc_Odometer_init(examples_can_dbc_Odometer *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status examples_can_dbc_Odometer_validate(const examples_can_dbc_Odometer *value);
 /** Appends the wire form of @p value to @p encoder. */
 void examples_can_dbc_Odometer_encode(const examples_can_dbc_Odometer *value, struct wf_encoder *encoder);

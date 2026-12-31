@@ -313,6 +313,8 @@ export interface paths {
         /**
          * Lifecycle Zip
          * @description Download the requirements, design, test and traceability documents as a zip.
+         *
+         *     `language` is that of the generated code they describe; the own language of a unit wins.
          */
         get: operations["lifecycle_zip_api_projects__project__docs_get"];
         put?: never;
@@ -1469,6 +1471,7 @@ export interface operations {
         parameters: {
             query?: {
                 strict?: boolean;
+                language?: "cpp" | "c";
                 node?: string | null;
             };
             header?: {

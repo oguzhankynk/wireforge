@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from wireforge.c_model import CCodec, CModel, encoding_initializer
+from wireforge.c_model import CCodec, CModel, block_comment, comment_text, encoding_initializer
 from wireforge.cpp import Writer, guard
 from wireforge.cpp_interface import (
     InterfaceError,
@@ -300,7 +300,7 @@ class CInterface:
         if not members:
             lines.append("    uint8_t unused_; /**< Placeholder: a C struct needs a member. */")
         for item in members:
-            doc = item.description or item.name
+            doc = comment_text(item.description or item.name)
             lines.append(f"    {names.scalar(item.type)} {item.name}; /**< {doc} */")
         lines += [f"}} {ip}_header;", "", _doc("Sets the header fields to their defaults."),
                   f"void {ip}_header_init({ip}_header *header);", ""]  # fmt: skip
@@ -494,8 +494,9 @@ class CInterface:
         self._message_counter_type()
         self._lines(
             [
-                _doc(
-                    "A link of this interface with its buffers: a transport, a handler, a decoder."
+                *block_comment(
+                    "A link of this interface with its buffers: a transport, a handler, a decoder.",
+                    self.model.note(self.interface.name),
                 ),
                 f"typedef struct {ip}_link {{",
                 "    wf_link link;                                 /**< Generic part. */",

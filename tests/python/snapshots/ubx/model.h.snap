@@ -19,12 +19,16 @@ struct wf_encoder;
 struct wf_decoder;
 struct wf_encoding;
 
-/** Validity flags of NAV-PVT. */
+/**
+ * Validity flags of NAV-PVT.
+ * Defined in project.yaml:44 (/types/PvtValid).
+ * Requirements: LLR-PvtValid.LAYOUT
+ */
 typedef struct gnss_ubx_PvtValid {
-    bool validDate; /**< validDate */
-    bool validTime; /**< validTime */
-    bool fullyResolved; /**< fullyResolved */
-    bool validMag; /**< validMag */
+    bool validDate; /**< validDate (project.yaml:47) */
+    bool validTime; /**< validTime (project.yaml:48) */
+    bool fullyResolved; /**< fullyResolved (project.yaml:49) */
+    bool validMag; /**< validMag (project.yaml:50) */
 } gnss_ubx_PvtValid;
 
 /** Smallest encoded size of PvtValid in bytes. */
@@ -35,16 +39,20 @@ typedef struct gnss_ubx_PvtValid {
 
 /** Sets @p value to the defaults of PvtValid. */
 void gnss_ubx_PvtValid_init(gnss_ubx_PvtValid *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_PvtValid_validate(const gnss_ubx_PvtValid *value);
 
-/** Fix status flags of NAV-PVT. */
+/**
+ * Fix status flags of NAV-PVT.
+ * Defined in project.yaml:52 (/types/PvtFlags).
+ * Requirements: LLR-PvtFlags.LAYOUT, LLR-PvtFlags.psmState.BITS, LLR-PvtFlags.carrSoln.BITS
+ */
 typedef struct gnss_ubx_PvtFlags {
-    bool gnssFixOk; /**< gnssFixOk */
-    bool diffSoln; /**< diffSoln */
-    uint8_t psmState; /**< psmState */
-    bool headVehValid; /**< headVehValid */
-    uint8_t carrSoln; /**< carrSoln */
+    bool gnssFixOk; /**< gnssFixOk (project.yaml:55) */
+    bool diffSoln; /**< diffSoln (project.yaml:56) */
+    uint8_t psmState; /**< psmState (project.yaml:57) */
+    bool headVehValid; /**< headVehValid (project.yaml:58) */
+    uint8_t carrSoln; /**< carrSoln (project.yaml:59) */
 } gnss_ubx_PvtFlags;
 
 /** Smallest encoded size of PvtFlags in bytes. */
@@ -55,14 +63,18 @@ typedef struct gnss_ubx_PvtFlags {
 
 /** Sets @p value to the defaults of PvtFlags. */
 void gnss_ubx_PvtFlags_init(gnss_ubx_PvtFlags *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_PvtFlags_validate(const gnss_ubx_PvtFlags *value);
 
-/** Confirmation flags of NAV-PVT. */
+/**
+ * Confirmation flags of NAV-PVT.
+ * Defined in project.yaml:60 (/types/PvtFlags2).
+ * Requirements: LLR-PvtFlags2.LAYOUT
+ */
 typedef struct gnss_ubx_PvtFlags2 {
-    bool confirmedAvai; /**< confirmedAvai */
-    bool confirmedDate; /**< confirmedDate */
-    bool confirmedTime; /**< confirmedTime */
+    bool confirmedAvai; /**< confirmedAvai (project.yaml:64) */
+    bool confirmedDate; /**< confirmedDate (project.yaml:65) */
+    bool confirmedTime; /**< confirmedTime (project.yaml:66) */
 } gnss_ubx_PvtFlags2;
 
 /** Smallest encoded size of PvtFlags2 in bytes. */
@@ -73,12 +85,16 @@ typedef struct gnss_ubx_PvtFlags2 {
 
 /** Sets @p value to the defaults of PvtFlags2. */
 void gnss_ubx_PvtFlags2_init(gnss_ubx_PvtFlags2 *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_PvtFlags2_validate(const gnss_ubx_PvtFlags2 *value);
 
-/** One extension string of MON-VER. */
+/**
+ * One extension string of MON-VER.
+ * Defined in project.yaml:67 (/types/Extension).
+ * Requirements: LLR-Extension.LAYOUT, LLR-Extension.text.COUNT, LLR-Extension.text.CHARS
+ */
 typedef struct gnss_ubx_Extension {
-    char text[30U]; size_t text_count; /**< text */
+    char text[30U]; size_t text_count; /**< text (project.yaml:70) */
 } gnss_ubx_Extension;
 
 /** Smallest encoded size of Extension in bytes. */
@@ -89,17 +105,22 @@ typedef struct gnss_ubx_Extension {
 
 /** Sets @p value to the defaults of Extension. */
 void gnss_ubx_Extension_init(gnss_ubx_Extension *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_Extension_validate(const gnss_ubx_Extension *value);
 /** Appends the wire form of @p value to @p encoder. */
 void gnss_ubx_Extension_encode(const gnss_ubx_Extension *value, struct wf_encoder *encoder);
 /** Reads @p value from @p decoder. */
 void gnss_ubx_Extension_decode(gnss_ubx_Extension *value, struct wf_decoder *decoder);
 
-/** Acknowledge (ACK-ACK, class 0x05, id 0x01). */
+/**
+ * Acknowledge (ACK-ACK, class 0x05, id 0x01).
+ * Defined in project.yaml:73 (/messages/AckAck).
+ * Requirements: UBX-004; LLR-AckAck.LAYOUT, LLR-AckAck.SIZE, LLR-AckAck.TRUNCATED,
+ * LLR-AckAck.TRAILING
+ */
 typedef struct gnss_ubx_AckAck {
-    uint8_t clsId; /**< clsId */
-    uint8_t msgId; /**< msgId */
+    uint8_t clsId; /**< clsId (project.yaml:78) */
+    uint8_t msgId; /**< msgId (project.yaml:79) */
 } gnss_ubx_AckAck;
 
 /** Smallest encoded size of AckAck in bytes. */
@@ -110,7 +131,7 @@ typedef struct gnss_ubx_AckAck {
 
 /** Sets @p value to the defaults of AckAck. */
 void gnss_ubx_AckAck_init(gnss_ubx_AckAck *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_AckAck_validate(const gnss_ubx_AckAck *value);
 /** Appends the wire form of @p value to @p encoder. */
 void gnss_ubx_AckAck_encode(const gnss_ubx_AckAck *value, struct wf_encoder *encoder);
@@ -127,10 +148,15 @@ wf_status gnss_ubx_AckAck_deserialize(const uint8_t *payload, size_t size, gnss_
 /** The same with an explicit encoding. */
 wf_status gnss_ubx_AckAck_deserialize_with(const uint8_t *payload, size_t size, gnss_ubx_AckAck *value, const struct wf_encoding *encoding);
 
-/** Not acknowledge (ACK-NAK, class 0x05, id 0x00). */
+/**
+ * Not acknowledge (ACK-NAK, class 0x05, id 0x00).
+ * Defined in project.yaml:80 (/messages/AckNak).
+ * Requirements: UBX-004; LLR-AckNak.LAYOUT, LLR-AckNak.SIZE, LLR-AckNak.TRUNCATED,
+ * LLR-AckNak.TRAILING
+ */
 typedef struct gnss_ubx_AckNak {
-    uint8_t clsId; /**< clsId */
-    uint8_t msgId; /**< msgId */
+    uint8_t clsId; /**< clsId (project.yaml:85) */
+    uint8_t msgId; /**< msgId (project.yaml:86) */
 } gnss_ubx_AckNak;
 
 /** Smallest encoded size of AckNak in bytes. */
@@ -141,7 +167,7 @@ typedef struct gnss_ubx_AckNak {
 
 /** Sets @p value to the defaults of AckNak. */
 void gnss_ubx_AckNak_init(gnss_ubx_AckNak *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_AckNak_validate(const gnss_ubx_AckNak *value);
 /** Appends the wire form of @p value to @p encoder. */
 void gnss_ubx_AckNak_encode(const gnss_ubx_AckNak *value, struct wf_encoder *encoder);
@@ -158,11 +184,17 @@ wf_status gnss_ubx_AckNak_deserialize(const uint8_t *payload, size_t size, gnss_
 /** The same with an explicit encoding. */
 wf_status gnss_ubx_AckNak_deserialize_with(const uint8_t *payload, size_t size, gnss_ubx_AckNak *value, const struct wf_encoding *encoding);
 
-/** Navigation and measurement rate settings (CFG-RATE, class 0x06, id 0x08). */
+/**
+ * Navigation and measurement rate settings (CFG-RATE, class 0x06, id 0x08).
+ * Defined in project.yaml:87 (/messages/CfgRate).
+ * Requirements: UBX-003; LLR-CfgRate.LAYOUT, LLR-CfgRate.SIZE, LLR-CfgRate.TRUNCATED,
+ * LLR-CfgRate.TRAILING, LLR-CfgRate.measRate.DEFAULT, LLR-CfgRate.measRate.RANGE,
+ * LLR-CfgRate.navRate.DEFAULT, LLR-CfgRate.timeRef.DEFAULT
+ */
 typedef struct gnss_ubx_CfgRate {
-    uint16_t measRate; /**< measRate [ms] */
-    uint16_t navRate; /**< navRate */
-    uint16_t timeRef; /**< timeRef */
+    uint16_t measRate; /**< measRate [ms] (project.yaml:92) */
+    uint16_t navRate; /**< navRate (project.yaml:93) */
+    uint16_t timeRef; /**< timeRef (project.yaml:94) */
 } gnss_ubx_CfgRate;
 
 /** Smallest encoded size of CfgRate in bytes. */
@@ -173,7 +205,7 @@ typedef struct gnss_ubx_CfgRate {
 
 /** Sets @p value to the defaults of CfgRate. */
 void gnss_ubx_CfgRate_init(gnss_ubx_CfgRate *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_CfgRate_validate(const gnss_ubx_CfgRate *value);
 /** Appends the wire form of @p value to @p encoder. */
 void gnss_ubx_CfgRate_encode(const gnss_ubx_CfgRate *value, struct wf_encoder *encoder);
@@ -190,40 +222,44 @@ wf_status gnss_ubx_CfgRate_deserialize(const uint8_t *payload, size_t size, gnss
 /** The same with an explicit encoding. */
 wf_status gnss_ubx_CfgRate_deserialize_with(const uint8_t *payload, size_t size, gnss_ubx_CfgRate *value, const struct wf_encoding *encoding);
 
-/** Navigation position velocity time solution (NAV-PVT, class 0x01, id 0x07). */
+/**
+ * Navigation position velocity time solution (NAV-PVT, class 0x01, id 0x07).
+ * Defined in project.yaml:95 (/messages/NavPvt).
+ * Requirements: LLR-NavPvt.LAYOUT, LLR-NavPvt.SIZE, LLR-NavPvt.TRUNCATED, LLR-NavPvt.TRAILING
+ */
 typedef struct gnss_ubx_NavPvt {
-    uint32_t iTow; /**< iTow [ms] */
-    uint16_t year; /**< year */
-    uint8_t month; /**< month */
-    uint8_t day; /**< day */
-    uint8_t hour; /**< hour */
-    uint8_t min; /**< min */
-    uint8_t sec; /**< sec */
-    gnss_ubx_PvtValid valid; /**< valid */
-    uint32_t tAcc; /**< tAcc [ns] */
-    int32_t nano; /**< nano [ns] */
-    uint8_t fixType; /**< fixType */
-    gnss_ubx_PvtFlags flags; /**< flags */
-    gnss_ubx_PvtFlags2 flags2; /**< flags2 */
-    uint8_t numSv; /**< numSv */
-    int32_t lon; /**< lon [deg] */
-    int32_t lat; /**< lat [deg] */
-    int32_t height; /**< height [mm] */
-    int32_t hMsl; /**< hMsl [mm] */
-    uint32_t hAcc; /**< hAcc [mm] */
-    uint32_t vAcc; /**< vAcc [mm] */
-    int32_t velN; /**< velN [mm/s] */
-    int32_t velE; /**< velE [mm/s] */
-    int32_t velD; /**< velD [mm/s] */
-    int32_t gSpeed; /**< gSpeed [mm/s] */
-    int32_t headMot; /**< headMot [deg] */
-    uint32_t sAcc; /**< sAcc [mm/s] */
-    uint32_t headAcc; /**< headAcc [deg] */
-    uint16_t pDop; /**< pDop */
-    uint16_t flags3; /**< flags3 */
-    int32_t headVeh; /**< headVeh [deg] */
-    int16_t magDec; /**< magDec [deg] */
-    uint16_t magAcc; /**< magAcc [deg] */
+    uint32_t iTow; /**< iTow [ms] (project.yaml:99) */
+    uint16_t year; /**< year (project.yaml:100) */
+    uint8_t month; /**< month (project.yaml:101) */
+    uint8_t day; /**< day (project.yaml:102) */
+    uint8_t hour; /**< hour (project.yaml:103) */
+    uint8_t min; /**< min (project.yaml:104) */
+    uint8_t sec; /**< sec (project.yaml:105) */
+    gnss_ubx_PvtValid valid; /**< valid (project.yaml:106) */
+    uint32_t tAcc; /**< tAcc [ns] (project.yaml:107) */
+    int32_t nano; /**< nano [ns] (project.yaml:108) */
+    uint8_t fixType; /**< fixType (project.yaml:109) */
+    gnss_ubx_PvtFlags flags; /**< flags (project.yaml:110) */
+    gnss_ubx_PvtFlags2 flags2; /**< flags2 (project.yaml:111) */
+    uint8_t numSv; /**< numSv (project.yaml:112) */
+    int32_t lon; /**< lon [deg] (project.yaml:113) */
+    int32_t lat; /**< lat [deg] (project.yaml:114) */
+    int32_t height; /**< height [mm] (project.yaml:115) */
+    int32_t hMsl; /**< hMsl [mm] (project.yaml:116) */
+    uint32_t hAcc; /**< hAcc [mm] (project.yaml:117) */
+    uint32_t vAcc; /**< vAcc [mm] (project.yaml:118) */
+    int32_t velN; /**< velN [mm/s] (project.yaml:119) */
+    int32_t velE; /**< velE [mm/s] (project.yaml:120) */
+    int32_t velD; /**< velD [mm/s] (project.yaml:121) */
+    int32_t gSpeed; /**< gSpeed [mm/s] (project.yaml:122) */
+    int32_t headMot; /**< headMot [deg] (project.yaml:123) */
+    uint32_t sAcc; /**< sAcc [mm/s] (project.yaml:124) */
+    uint32_t headAcc; /**< headAcc [deg] (project.yaml:125) */
+    uint16_t pDop; /**< pDop (project.yaml:126) */
+    uint16_t flags3; /**< flags3 (project.yaml:127) */
+    int32_t headVeh; /**< headVeh [deg] (project.yaml:129) */
+    int16_t magDec; /**< magDec [deg] (project.yaml:130) */
+    uint16_t magAcc; /**< magAcc [deg] (project.yaml:131) */
 } gnss_ubx_NavPvt;
 
 /** Smallest encoded size of NavPvt in bytes. */
@@ -234,7 +270,7 @@ typedef struct gnss_ubx_NavPvt {
 
 /** Sets @p value to the defaults of NavPvt. */
 void gnss_ubx_NavPvt_init(gnss_ubx_NavPvt *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_NavPvt_validate(const gnss_ubx_NavPvt *value);
 /** Appends the wire form of @p value to @p encoder. */
 void gnss_ubx_NavPvt_encode(const gnss_ubx_NavPvt *value, struct wf_encoder *encoder);
@@ -275,11 +311,17 @@ wf_status gnss_ubx_NavPvt_deserialize(const uint8_t *payload, size_t size, gnss_
 /** The same with an explicit encoding. */
 wf_status gnss_ubx_NavPvt_deserialize_with(const uint8_t *payload, size_t size, gnss_ubx_NavPvt *value, const struct wf_encoding *encoding);
 
-/** Receiver and software version (MON-VER, class 0x0A, id 0x04). */
+/**
+ * Receiver and software version (MON-VER, class 0x0A, id 0x04).
+ * Defined in project.yaml:132 (/messages/MonVer).
+ * Requirements: LLR-MonVer.LAYOUT, LLR-MonVer.SIZE, LLR-MonVer.TRUNCATED, LLR-MonVer.TRAILING,
+ * LLR-MonVer.swVersion.COUNT, LLR-MonVer.swVersion.CHARS, LLR-MonVer.hwVersion.COUNT,
+ * LLR-MonVer.hwVersion.CHARS, LLR-MonVer.extensions.COUNT
+ */
 typedef struct gnss_ubx_MonVer {
-    char swVersion[30U]; size_t swVersion_count; /**< swVersion */
-    char hwVersion[10U]; size_t hwVersion_count; /**< hwVersion */
-    gnss_ubx_Extension extensions[8U]; size_t extensions_count; /**< extensions */
+    char swVersion[30U]; size_t swVersion_count; /**< swVersion (project.yaml:136) */
+    char hwVersion[10U]; size_t hwVersion_count; /**< hwVersion (project.yaml:137) */
+    gnss_ubx_Extension extensions[8U]; size_t extensions_count; /**< extensions (project.yaml:138) */
 } gnss_ubx_MonVer;
 
 /** Smallest encoded size of MonVer in bytes. */
@@ -290,7 +332,7 @@ typedef struct gnss_ubx_MonVer {
 
 /** Sets @p value to the defaults of MonVer. */
 void gnss_ubx_MonVer_init(gnss_ubx_MonVer *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status gnss_ubx_MonVer_validate(const gnss_ubx_MonVer *value);
 /** Appends the wire form of @p value to @p encoder. */
 void gnss_ubx_MonVer_encode(const gnss_ubx_MonVer *value, struct wf_encoder *encoder);
@@ -307,7 +349,10 @@ wf_status gnss_ubx_MonVer_deserialize(const uint8_t *payload, size_t size, gnss_
 /** The same with an explicit encoding. */
 wf_status gnss_ubx_MonVer_deserialize_with(const uint8_t *payload, size_t size, gnss_ubx_MonVer *value, const struct wf_encoding *encoding);
 
-/** Checksum fletcher8 (custom) over [data, data + length). */
+/**
+ * Checksum fletcher8 (custom) over [data, data + length).
+ * Requirements: UBX-002; LLR-fletcher8.ALGORITHM
+ */
 uint64_t gnss_ubx_checksum_fletcher8(const uint8_t *data, size_t length);
 
 #endif /* UBX_MODEL_H */

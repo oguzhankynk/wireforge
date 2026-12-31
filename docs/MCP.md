@@ -29,6 +29,9 @@ Example client configuration:
 | `encode_sample(project, message, value?, interface?, profile?)` | payload/frame hex; without `value` a sample with every field set | `wireforge encode` |
 | `decode_hex(project, hex_bytes, message? \| interface, profile?)` | decoded payload or frame | `wireforge decode` |
 
+The code and the tests are C++, and so is the code `lifecycle_docs` refers to; for a unit whose `language` is `c` both are
+C99.
+
 `node` limits a tool to one unit of a project with `nodes` (an error for other projects): `compat_check` then starts with
 `affects <node>: yes|no`. A project with units is generated below `nodes/<unit>`.
 

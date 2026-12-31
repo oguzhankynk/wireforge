@@ -27,10 +27,13 @@ typedef uint8_t demo_system_Mode;
 /** true when @p value is a member of Mode. */
 bool demo_system_Mode_is_valid(demo_system_Mode value);
 
-/** Type Pair. */
+/**
+ * Type Pair.
+ * Defined in types/types.yaml:5 (/types/Pair).
+ */
 typedef struct demo_system_Pair {
-    uint8_t x; /**< x */
-    uint8_t y; /**< y */
+    uint8_t x; /**< x (types/types.yaml:7) */
+    uint8_t y; /**< y (types/types.yaml:8) */
 } demo_system_Pair;
 
 /** Smallest encoded size of Pair in bytes. */
@@ -41,18 +44,21 @@ typedef struct demo_system_Pair {
 
 /** Sets @p value to the defaults of Pair. */
 void demo_system_Pair_init(demo_system_Pair *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Pair_validate(const demo_system_Pair *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Pair_encode(const demo_system_Pair *value, struct wf_encoder *encoder);
 /** Reads @p value from @p decoder. */
 void demo_system_Pair_decode(demo_system_Pair *value, struct wf_decoder *decoder);
 
-/** Message Command. */
+/**
+ * Message Command.
+ * Defined in messages/a_b.yaml:3 (/messages/Command).
+ */
 typedef struct demo_system_Command {
-    demo_system_Mode mode; /**< mode */
-    demo_system_Pair target; /**< target */
-    uint16_t speed; /**< speed */
+    demo_system_Mode mode; /**< mode (messages/a_b.yaml:6) */
+    demo_system_Pair target; /**< target (messages/a_b.yaml:7) */
+    uint16_t speed; /**< speed (messages/a_b.yaml:8) */
 } demo_system_Command;
 
 /** Smallest encoded size of Command in bytes. */
@@ -63,7 +69,7 @@ typedef struct demo_system_Command {
 
 /** Sets @p value to the defaults of Command. */
 void demo_system_Command_init(demo_system_Command *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Command_validate(const demo_system_Command *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Command_encode(const demo_system_Command *value, struct wf_encoder *encoder);
@@ -80,10 +86,13 @@ wf_status demo_system_Command_deserialize(const uint8_t *payload, size_t size, d
 /** The same with an explicit encoding. */
 wf_status demo_system_Command_deserialize_with(const uint8_t *payload, size_t size, demo_system_Command *value, const struct wf_encoding *encoding);
 
-/** Message Status. */
+/**
+ * Message Status.
+ * Defined in messages/a_b.yaml:9 (/messages/Status).
+ */
 typedef struct demo_system_Status {
-    bool ok; /**< ok */
-    uint16_t rpm; /**< rpm */
+    bool ok; /**< ok (messages/a_b.yaml:12) */
+    uint16_t rpm; /**< rpm (messages/a_b.yaml:13) */
 } demo_system_Status;
 
 /** Smallest encoded size of Status in bytes. */
@@ -94,7 +103,7 @@ typedef struct demo_system_Status {
 
 /** Sets @p value to the defaults of Status. */
 void demo_system_Status_init(demo_system_Status *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Status_validate(const demo_system_Status *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Status_encode(const demo_system_Status *value, struct wf_encoder *encoder);
@@ -111,9 +120,12 @@ wf_status demo_system_Status_deserialize(const uint8_t *payload, size_t size, de
 /** The same with an explicit encoding. */
 wf_status demo_system_Status_deserialize_with(const uint8_t *payload, size_t size, demo_system_Status *value, const struct wf_encoding *encoding);
 
-/** Message Note. */
+/**
+ * Message Note.
+ * Defined in messages/a_c.yaml:3 (/messages/Note).
+ */
 typedef struct demo_system_Note {
-    char text[8U]; size_t text_count; /**< text */
+    char text[8U]; size_t text_count; /**< text (messages/a_c.yaml:6) */
 } demo_system_Note;
 
 /** Smallest encoded size of Note in bytes. */
@@ -124,7 +136,7 @@ typedef struct demo_system_Note {
 
 /** Sets @p value to the defaults of Note. */
 void demo_system_Note_init(demo_system_Note *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Note_validate(const demo_system_Note *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Note_encode(const demo_system_Note *value, struct wf_encoder *encoder);
@@ -141,9 +153,12 @@ wf_status demo_system_Note_deserialize(const uint8_t *payload, size_t size, demo
 /** The same with an explicit encoding. */
 wf_status demo_system_Note_deserialize_with(const uint8_t *payload, size_t size, demo_system_Note *value, const struct wf_encoding *encoding);
 
-/** Sent by every unit on the bus. */
+/**
+ * Sent by every unit on the bus.
+ * Defined in messages/common.yaml:3 (/messages/Heartbeat).
+ */
 typedef struct demo_system_Heartbeat {
-    uint8_t counter; /**< counter */
+    uint8_t counter; /**< counter (messages/common.yaml:7) */
 } demo_system_Heartbeat;
 
 /** Smallest encoded size of Heartbeat in bytes. */
@@ -154,7 +169,7 @@ typedef struct demo_system_Heartbeat {
 
 /** Sets @p value to the defaults of Heartbeat. */
 void demo_system_Heartbeat_init(demo_system_Heartbeat *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Heartbeat_validate(const demo_system_Heartbeat *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Heartbeat_encode(const demo_system_Heartbeat *value, struct wf_encoder *encoder);
@@ -171,9 +186,12 @@ wf_status demo_system_Heartbeat_deserialize(const uint8_t *payload, size_t size,
 /** The same with an explicit encoding. */
 wf_status demo_system_Heartbeat_deserialize_with(const uint8_t *payload, size_t size, demo_system_Heartbeat *value, const struct wf_encoding *encoding);
 
-/** Asks a unit for its version; on every interface A uses. */
+/**
+ * Asks a unit for its version; on every interface A uses.
+ * Defined in messages/common.yaml:8 (/messages/VersionQuery).
+ */
 typedef struct demo_system_VersionQuery {
-    uint8_t wanted; /**< wanted */
+    uint8_t wanted; /**< wanted (messages/common.yaml:12) */
 } demo_system_VersionQuery;
 
 /** Smallest encoded size of VersionQuery in bytes. */
@@ -184,7 +202,7 @@ typedef struct demo_system_VersionQuery {
 
 /** Sets @p value to the defaults of VersionQuery. */
 void demo_system_VersionQuery_init(demo_system_VersionQuery *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_VersionQuery_validate(const demo_system_VersionQuery *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_VersionQuery_encode(const demo_system_VersionQuery *value, struct wf_encoder *encoder);
@@ -201,9 +219,12 @@ wf_status demo_system_VersionQuery_deserialize(const uint8_t *payload, size_t si
 /** The same with an explicit encoding. */
 wf_status demo_system_VersionQuery_deserialize_with(const uint8_t *payload, size_t size, demo_system_VersionQuery *value, const struct wf_encoding *encoding);
 
-/** Message Packet. */
+/**
+ * Message Packet.
+ * Defined in messages/d_e.yaml:3 (/messages/Packet).
+ */
 typedef struct demo_system_Packet {
-    uint8_t data[4U]; size_t data_count; /**< data */
+    uint8_t data[4U]; size_t data_count; /**< data (messages/d_e.yaml:7) */
 } demo_system_Packet;
 
 /** Smallest encoded size of Packet in bytes. */
@@ -214,7 +235,7 @@ typedef struct demo_system_Packet {
 
 /** Sets @p value to the defaults of Packet. */
 void demo_system_Packet_init(demo_system_Packet *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Packet_validate(const demo_system_Packet *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Packet_encode(const demo_system_Packet *value, struct wf_encoder *encoder);
@@ -231,9 +252,12 @@ wf_status demo_system_Packet_deserialize(const uint8_t *payload, size_t size, de
 /** The same with an explicit encoding. */
 wf_status demo_system_Packet_deserialize_with(const uint8_t *payload, size_t size, demo_system_Packet *value, const struct wf_encoding *encoding);
 
-/** Message Ack. */
+/**
+ * Message Ack.
+ * Defined in messages/d_e.yaml:8 (/messages/Ack).
+ */
 typedef struct demo_system_Ack {
-    uint8_t sequence; /**< sequence */
+    uint8_t sequence; /**< sequence (messages/d_e.yaml:11) */
 } demo_system_Ack;
 
 /** Smallest encoded size of Ack in bytes. */
@@ -244,7 +268,7 @@ typedef struct demo_system_Ack {
 
 /** Sets @p value to the defaults of Ack. */
 void demo_system_Ack_init(demo_system_Ack *value);
-/** Checks ranges, enum values and element counts of @p value. */
+/** Checks the ranges and enum values of @p value, not that its counts fit their arrays. */
 wf_status demo_system_Ack_validate(const demo_system_Ack *value);
 /** Appends the wire form of @p value to @p encoder. */
 void demo_system_Ack_encode(const demo_system_Ack *value, struct wf_encoder *encoder);

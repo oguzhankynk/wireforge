@@ -5,18 +5,22 @@ a change is a breaking change of WireForge.
 
 Verified against: not yet (pilot pending).
 
-## In generated C++
+## In generated code
 ```
 /// Requirements: HLR-SNS-001, HLR-SNS-004; LLR-SensorReading.LAYOUT, LLR-SensorReading.temperature.RANGE
 ```
 High-level ids come first, then a semicolon, then the low-level ids (shown with your numbering when a lock file exists).
-The line wraps with `///` at 100 columns. Regular expression:
+The line wraps with `///` at 100 columns. In C99 the same text is a line of a `/** ... */` comment and starts with ` * `:
+```
+ * Requirements: HLR-SNS-001, HLR-SNS-004; LLR-SensorReading.LAYOUT, LLR-SensorReading.temperature.RANGE
+```
+Regular expression:
 
 ```
 Requirements:\s*([A-Za-z0-9_.:-]+(?:\s*[,;]\s*[A-Za-z0-9_.:-]+)*)
 ```
-The comment appears on structs, enums, checksums and interfaces, and only in projects that define a `requirements`
-section.
+The comment appears on structs, enums, checksums and interfaces (in C99 the `_link` struct), and only in projects that define a
+`requirements` section.
 
 ## In generated tests
 Every test starts with

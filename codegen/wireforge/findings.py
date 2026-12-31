@@ -107,13 +107,13 @@ def read(path: Path) -> list[RuleFinding]:
     return _sarif(document)
 
 
-def load(paths: list[Path]) -> tuple[list[RuleFinding], int]:
+def load(paths: list[Path], language: str = "cpp") -> tuple[list[RuleFinding], int]:
     """Return (findings in generated code or the runtime, number of findings elsewhere)."""
     inside: list[RuleFinding] = []
     outside = 0
     for path in paths:
         for item in read(path):
-            name = normalize_header(item.file)
+            name = normalize_header(item.file, language)
             if name is None:
                 outside += 1
             else:
