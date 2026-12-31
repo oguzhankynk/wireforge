@@ -1,0 +1,29 @@
+# Messages without an interface: the generated code is a codec only, for an application that has its
+# own framing. The tests have no link, frame or golden vector to use. In the first profile the
+# message with a condition does not exist.
+schema_version: 1
+project: messages_only
+version: "0.1.0"
+namespace: models::messages_only
+defaults: { endian: little }
+
+defines:
+  EXTENDED: 0
+
+profiles:
+  basic: { defines: { EXTENDED: 0 } }
+  extended: { defines: { EXTENDED: 1 } }
+
+messages:
+  Reading:
+    id: 1
+    fields:
+      - { name: node, type: u8, min: 1, max: 32, default: 1 }
+      - { name: temperature, type: i16, min: -4000, max: 12500, units: degC, scale: 0.01 }
+      - { name: count, type: u8, max: 4 }
+      - { name: samples, type: u16, occurs: { max: 4, count: count } }
+  Detail:
+    id: 2
+    if: EXTENDED > 0
+    fields:
+      - { name: code, type: u16 }

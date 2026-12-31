@@ -276,6 +276,8 @@ SUPPORT_HEADER = """\
 #include <sstream>
 #include <string>
 
+#include "wireforge/c/link.h"
+
 namespace wireforge_testing {
 
 /// Hex dump of @p size bytes for failure messages.
@@ -848,6 +850,7 @@ def handlers_header(project: Project) -> str:
     for header in ("algorithm", "array", "cstddef", "cstdint"):
         out.line(f"#include <{header}>")
     out.line()
+    out.line('#include "wireforge/c/link.h"')
     out.line('#include "wireforge/c/ring.h"')
     out.line()
     out.line("namespace generated_tests {")

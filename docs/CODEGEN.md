@@ -296,6 +296,9 @@ reports with range checks forced on. Custom checksums need their Python plugin (
 After resynchronisation (`resync: true` without sync bytes, or sync bytes inside the corrupted frame) the number of
 rejected frames is not predictable byte by byte; the test then checks only that the corrupted frame is rejected.
 
+A project without `interfaces` has no frames: its `golden_test.cpp`, `interface_test.cpp` and `no_allocation_test.cpp`
+hold no tests, and `message_test.cpp` and the self-test check the codec of every message.
+
 The CMake paths to the runtime headers and the project's `user_includes.include_dirs` are relative to the test project
 when they share a directory with it, otherwise absolute; both are cache variables (`WIREFORGE_RUNTIME_INCLUDE_DIR`,
 `WIREFORGE_MODEL_DIR`). GoogleTest 1.14 is found or downloaded (`FETCHCONTENT_SOURCE_DIR_GOOGLETEST` reuses a local
