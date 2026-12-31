@@ -38,6 +38,12 @@ nav:
       - 10. Team server: tutorial/10_team_server.md
       - 11. Documents and evidence: tutorial/11_documents_and_evidence.md
       - 12. A system of units: tutorial/12_a_system_of_units.md
+  - Guides:
+      - Design a serial protocol: guides/serial-protocol-design.md
+      - Serialize a C struct: guides/serialize-c-struct.md
+      - Decode it in Wireshark: guides/wireshark-custom-protocol.md
+      - Manage an ICD as code: guides/icd-as-code.md
+      - Code generators and DO-178C: guides/do178c-code-generator.md
   - How it compares: COMPARISON.md
   - Reference:
       - Definition format: SCHEMA_SPEC.md
