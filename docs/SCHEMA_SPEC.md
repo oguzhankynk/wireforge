@@ -172,7 +172,8 @@ profile and classifies every difference:
 - **compatible** (minor): renamed fields, changed defaults, added messages, `resync` or `allow_trailing_bytes` changes,
   appended fields that old receivers ignore;
 - **doc** (patch): descriptions and units.
-The report fails when the new `interface.version` is not at least the required step above the old one.
+The report fails when the new `interface.version` is not at least the required step above the old one. It then names the
+lowest version that passes and the file that holds it.
 
 Fields are matched by position and layout, and their names tell a rename from a **move**. When the new name of a field
 was in the old version at another position, or its old name is now at another position, the bytes changed their meaning:
@@ -180,6 +181,16 @@ both are breaking. This also holds across structs and between the header, the pa
 for an appended field whose name left another place. A name that stayed at its old place does not count there: when two
 structs have an `x`, one of them can rename it. Two independent renames that happen to pass a name from one struct to
 another are reported as a move; a false alarm is preferred to a missed break.
+
+Interfaces are matched by name. A removed and an added interface with the same header layout, framing (kind, sizes,
+`length_counts`) and message ids in every profile are **one renamed interface**: the name is not on the wire, so the
+rename itself is compatible (minor), and every change inside it is listed and checked under the new name. When several
+interfaces fit, nothing is guessed and they count as removed and added. The units on the link are not part of the match:
+an identical link between other participants is reported as a rename with a change of the participants. An added interface needs no step. A **removed**
+interface is breaking and has no new version, so the root `version` of the project must make the major step. That is
+also the result of a rename that changes the header, the framing or the set of messages at the same time; to have such a
+change checked under the interface version, rename in a change of its own. The root `version` is optional: without one a
+removal fails, and giving the project its first version acknowledges it.
 
 ## 12. Error model
 Codec calls return `Status` values (docs/contracts/runtime-error-codes.md). Validation messages produced by tools

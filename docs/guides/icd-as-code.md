@@ -235,11 +235,13 @@ interfaces:
     messages: [Reading]
 ```
 
-!!! warning "Two ways past the check"
-    Versions are compared per interface, by name. Before the project has an interface, `wireforge compat` prints nothing
-    and exits with 0, and `wireforge ci` reports "passed" with the note "No interface in common". A renamed interface
-    counts as one removed and one added: both commands pass, and changes inside it are not listed. Rename in a pull
-    request of its own.
+!!! warning "Add the interface first"
+    Versions are compared per interface. Before the project has an interface, `wireforge compat` prints nothing
+    and exits with 0, and `wireforge ci` reports "passed" with the note "No interface in common".
+
+A renamed interface is recognised by its header, framing and message ids, and changes inside it are listed. If one of
+those changes with the name, the interface counts as removed and added, and both commands fail until the version of the
+project makes a major step. Rename in a pull request of its own.
 
 We also turned `0.01 degC` into `scale: 0.01` with `units: degC`, because a change of `scale` is reported as breaking
 and a change of the unit text is not. The rate goes into the description of the message; the format has no field for
@@ -271,6 +273,7 @@ wireforge compat v1 icd
 ```text
 interface uart: 1.0.0 -> 1.0.0, 1 change(s), requires major bump: VERSION BUMP TOO SMALL
   breaking: interface uart / message Reading / field humidity: field appended; old receivers reject the extra bytes (allow_trailing_bytes is false)
+  if this is intended, raise the `version` of interface uart in icd/project.yaml to 2.0.0 or higher
 ```
 
 With version 2.0.0 the first line ends in `requires major bump: OK`. In CI,

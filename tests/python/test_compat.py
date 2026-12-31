@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from ruamel.yaml import YAML
 
-from wireforge import compat
+from wireforge import compat, service
 
 HERE = Path(__file__).parent
 BASE: dict[str, Any] = YAML(typ="safe").load((HERE / "semantic_base.yaml").read_text("utf-8"))
@@ -493,3 +493,170 @@ def test_swapped_enum_values_are_breaking(tmp_path: Path) -> None:
     values = {"idle": 0, "run": 2, "stop": 1}
     report = _report(tmp_path, [{"set": ["enums", "Mode", "values"], "value": values}])
     assert report.required_bump == "major"
+
+
+def _renamed(document: dict[str, Any], old: str, new: str) -> list[dict[str, Any]]:
+    return [
+        {"del": ["interfaces", old]},
+        {"set": ["interfaces", new], "value": copy.deepcopy(document["interfaces"][old])},
+    ]
+
+
+PROJECT_MAJOR: dict[str, Any] = {"set": ["version"], "value": "2.0.0"}
+
+
+def _reports(
+    tmp_path: Path, old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> dict[str, compat.InterfaceReport]:
+    before, after = _write(tmp_path / "old", old), _write(tmp_path / "new", new)
+    reports, issues = compat.compare_paths(before, after)
+    assert issues == [], [str(issue) for issue in issues]
+    return {report.name: report for report in reports}
+
+
+def test_a_renamed_interface_is_compared_with_its_old_self(tmp_path: Path) -> None:
+    patch = [
+        *_renamed(BASE, "main", "serial"),
+        {"set": ["messages", "Command", "fields", 0, "type"], "value": "u32"},
+    ]
+    reports = _reports(tmp_path, [], patch)
+    assert set(reports) == {"serial", "raw", "fixed"}
+    serial = reports["serial"]
+    assert serial.renamed_from == "main"
+    assert (serial.required_bump, serial.version_ok) == ("major", False)
+    text = "\n".join(str(change) for change in serial.changes)
+    assert "breaking: interface serial / message Command / field op: wire layout changed" in text
+    assert "compatible: interface serial: renamed from main" in text
+    assert serial.summary().startswith("interface serial (renamed from main): 1.0.0 -> 1.0.0")
+    for name in ("main", "serial"):
+        selected, _ = compat.compare_paths(tmp_path / "old", tmp_path / "new", [name])
+        assert [report.name for report in selected] == ["serial"]
+
+
+def test_a_rename_alone_is_compatible(tmp_path: Path) -> None:
+    patch = [*_renamed(BASE, "main", "serial"), _version("serial", "1.1.0")]
+    report = _reports(tmp_path, [], patch)["serial"]
+    assert [change.severity for change in report.changes] == ["compatible"]
+    assert report.version_ok
+
+
+def test_an_ambiguous_rename_is_not_guessed(tmp_path: Path) -> None:
+    twin = copy.deepcopy(BASE["interfaces"]["main"])
+    patch = [*_renamed(BASE, "main", "left"), {"set": ["interfaces", "right"], "value": twin}]
+    reports = _reports(tmp_path, [], patch)
+    assert {"main", "left", "right"} <= set(reports)
+    assert "perhaps renamed: left, right have the same header" in reports["main"].changes[0].message
+    assert not reports["main"].version_ok
+
+
+def test_two_removed_interfaces_do_not_share_one_new_name(tmp_path: Path) -> None:
+    twin = copy.deepcopy(BASE["interfaces"]["main"])
+    old = [{"set": ["interfaces", "second"], "value": twin}]
+    new = _renamed(BASE, "main", "serial")
+    reports = _reports(tmp_path, old, new)
+    assert reports["main"].removed
+    assert reports["second"].removed
+    assert "perhaps renamed: serial has the same header" in reports["main"].changes[0].message
+    assert reports["serial"].renamed_from is None
+
+
+@pytest.mark.parametrize(
+    ("change", "value"),
+    [
+        (["header", "fields", 1, "type"], "u16"),
+        (["framing", "max_frame_size"], 200),
+        (["messages"], ["Status", "Command"]),
+    ],
+)
+def test_a_rename_with_another_frame_is_a_removal_the_project_version_covers(
+    tmp_path: Path, change: list[str | int], value: object
+) -> None:
+    patch = [
+        *_renamed(BASE, "main", "serial"),
+        {"set": ["interfaces", "serial", *change], "value": value},
+    ]
+    report = _reports(tmp_path, [], patch)["main"]
+    assert not report.version_ok
+    assert "of the project version (1.0.0 -> 1.0.0): VERSION BUMP TOO SMALL" in report.summary()
+    (tmp_path / "next").mkdir()
+    assert _reports(tmp_path / "next", [], [*patch, PROJECT_MAJOR])["main"].version_ok
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "required", "verdict"),
+    [
+        ("1.0.0", "2.0.0", "major", "ok"),
+        ("1.0.0", "1.1.0", "major", "too small"),
+        ("1.0.0", None, "major", "too small"),
+        (None, None, "major", "too small"),
+        (None, None, "minor", "ok"),
+        (None, "1.0.0", "major", "ok"),
+        ("1.0.0", "1.0.0", "none", "ok"),
+    ],
+)
+def test_project_version_step(
+    old: str | None, new: str | None, required: str, verdict: str
+) -> None:
+    assert compat.project_version_ok((old, new), required) is (verdict == "ok")
+
+
+@pytest.mark.parametrize(
+    ("old", "required", "expected"),
+    [
+        ("1.2.3", "major", "2.0.0"),
+        ("1.2.3", "minor", "1.3.0"),
+        ("1.2.3", "patch", "1.2.4"),
+        (None, "major", "1.0.0"),
+    ],
+)
+def test_the_next_version_is_the_lowest_that_passes(
+    old: str | None, required: str, expected: str
+) -> None:
+    assert compat.next_version(old, required) == expected
+    if old is not None:
+        assert compat.version_bump(old, expected) == required
+
+
+def test_a_failure_names_the_version_and_the_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    default = {"set": ["messages", "Command", "fields", 0, "default"], "value": 5}
+    report = _report(tmp_path, [default])
+    file = str(tmp_path / "new" / "project.yaml")
+    advice = f"raise the `version` of interface main in {file} to 1.1.0 or higher"
+    assert report.advice == f"if this is intended, {advice}"
+    assert compat.main([str(tmp_path / "old"), str(tmp_path / "new")]) == 1
+    assert advice in capsys.readouterr().out
+    result = service.compatibility(tmp_path / "old", tmp_path / "new")
+    assert advice in result.text
+    assert result.data["interfaces"][1]["advice"] == report.advice
+    (tmp_path / "next").mkdir()
+    assert _report(tmp_path / "next", [default, _version("main", "1.1.0")]).advice is None
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "step", "advice"),
+    [
+        ("1.4.0", "1.5.0", "1.4.0 -> 1.5.0", "raise the top-level `version` in {} to 2.0.0"),
+        ("1.4.0", None, "1.4.0 -> none", "add a top-level `version` of 2.0.0 or higher to {}"),
+        (None, None, "version not set", "add a top-level `version` to {}, for example 1.0.0"),
+    ],
+)
+def test_a_removal_says_what_to_do_with_the_project_version(
+    tmp_path: Path, old: str | None, new: str | None, step: str, advice: str
+) -> None:
+    def version(value: str | None) -> dict[str, Any]:
+        return {"del": ["version"]} if value is None else {"set": ["version"], "value": value}
+
+    gone = {"del": ["interfaces", "fixed"]}
+    report = _reports(tmp_path, [version(old)], [gone, version(new)])["fixed"]
+    assert f"of the project version ({step}): VERSION BUMP TOO SMALL" in report.summary()
+    assert advice.format(tmp_path / "new" / "project.yaml") in str(report.advice)
+
+
+def test_an_unknown_interface_is_an_error(tmp_path: Path) -> None:
+    old, new = _write(tmp_path / "old", []), _write(tmp_path / "new", [])
+    reports, issues = compat.compare_paths(old, new, ["mian"])
+    assert reports == []
+    assert "no such interface in either version" in issues[0].message
+    assert compat.main([str(old), str(new), "--interface", "mian"]) == 1
