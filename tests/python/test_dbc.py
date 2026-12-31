@@ -338,3 +338,15 @@ def test_a_database_with_comments_symbols_and_attributes_is_read() -> None:
     assert [message.name for message in db.messages.values()][:2] == ["EngineData", "BrakeStatus"]
     assert db.notes == []
     assert db.messages[256].cycle_time == 10
+
+
+def test_byte_order_mark_is_ignored(tmp_path: Path) -> None:
+    source = tmp_path / "bom.dbc"
+    source.write_bytes(
+        b'\xef\xbb\xbfBO_ 1 Status: 1 Node\n SG_ level : 0|8@1+ (1,0) [0|0] "" Node\n'
+    )
+    result = service.import_dbc(source, tmp_path / "net", OPTIONS)
+    assert result.ok, result.text
+    project = load_project(tmp_path / "net").project
+    assert project is not None
+    assert list(project.messages) == ["Status"]

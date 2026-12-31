@@ -7,7 +7,8 @@ it. The server offers the same as `POST /api/import` (`format`: `csv`, `h`, or `
 
 ## ICD tables (CSV, Excel)
 One row per field; Excel reads the first sheet (`pip install 'wireforge[import]'` for openpyxl). Columns (header row,
-any order, only `name`, `field` and `type` are required):
+any order, only `name`, `field` and `type` are required; the separator of a CSV file is a comma, and a UTF-8 byte order
+mark at the start is ignored):
 
 | Column | Meaning |
 |--------|---------|

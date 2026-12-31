@@ -185,7 +185,7 @@ With several units and interfaces, use one file per interface and list the units
 
 ## How do I start from an existing spreadsheet?
 Rename the columns to the [names the importer expects](../IMPORT.md) and save the sheet as CSV, with commas, not
-semicolons, and without a byte order mark. Or import the `.xlsx` file directly, which needs
+semicolons (up to version 0.5.1 also without a byte order mark). Or import the `.xlsx` file directly, which needs
 `pip install "wireforge[import]"`. Make the first pull request the review of what was missing.
 
 The examples from here on use WireForge, which generates C99 or C++17 code, tests and documents from such a
